@@ -33,7 +33,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
     const { data: messages, loading: messagesLoading } = useCollection<MessageType>(messagesQuery);
     
-    const messagesEndRef = useRef<HTMLDivElement>(null);
+    const mainContentRef = useRef<HTMLDivElement>(null);
 
     // Typing and presence state
     const [isTyping, setIsTyping] = useState(false);
@@ -78,11 +78,24 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     };
 
 
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
+    useEffect(() => {
+        // Scroll to bottom on initial load
+        if (mainContentRef.current) {
+            mainContentRef.current.scrollTop = mainContentRef.current.scrollHeight;
+        }
+    }, []);
 
-    useEffect(scrollToBottom, [messages]);
+    useEffect(() => {
+        // Smart scroll-to-bottom
+        const mainEl = mainContentRef.current;
+        if (mainEl) {
+            const isScrolledToBottom = mainEl.scrollHeight - mainEl.clientHeight <= mainEl.scrollTop + 100; // 100px threshold
+            if (isScrolledToBottom) {
+                mainEl.scrollTop = mainEl.scrollHeight;
+            }
+        }
+    }, [messages]);
+
 
     // Mark messages as read
     useEffect(() => {
@@ -186,7 +199,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     return (
         <div className="flex h-screen flex-col bg-muted/20 dark:bg-background">
             <ChatHeader user={otherParticipant} isTyping={isOtherUserTyping} />
-            <main className="flex-1 overflow-y-auto p-4 space-y-4">
+            <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-4">
                 {messagesLoading && <p className="text-center text-muted-foreground">Loading messages...</p>}
                 {messages?.map((msg) => (
                     <Message 
@@ -197,7 +210,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                         onReply={onReply}
                     />
                 ))}
-                <div ref={messagesEndRef} />
             </main>
             <MessageInput 
                 onSendMessage={handleSendMessage} 
