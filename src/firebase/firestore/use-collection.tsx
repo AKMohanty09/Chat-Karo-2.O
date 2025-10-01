@@ -40,7 +40,7 @@ export function useCollection<T>(q: Query<DocumentData> | null) {
     );
 
     return () => unsubscribe();
-  }, [q ? q.path : '', q ? JSON.stringify(q.toJSON()) : '']);
+  }, [q]);
 
   return { data, loading, error };
 }
