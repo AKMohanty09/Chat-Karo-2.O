@@ -8,12 +8,17 @@ import { useFirestore } from "@/firebase";
 import { notFound } from "next/navigation";
 import type { Conversation } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMemo } from "react";
 
 export default function ConversationPage({ params }: { params: { id: string } }) {
     const { user: loggedInUser, loading: userLoading } = useUser();
     const firestore = useFirestore();
 
-    const conversationRef = doc(firestore, 'conversations', params.id);
+    const conversationRef = useMemo(() => {
+        if (!firestore || !params.id) return null;
+        return doc(firestore, 'conversations', params.id);
+    }, [firestore, params.id]);
+
     const { data: conversation, loading: conversationLoading } = useDoc<Conversation>(conversationRef);
     
     if (userLoading || conversationLoading) {
