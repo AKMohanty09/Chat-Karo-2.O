@@ -72,8 +72,7 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
 
     const messageContainerClasses = cn(
         "group relative flex items-start gap-3",
-        isOwnMessage ? "justify-end" : "items-start",
-        !isOwnMessage && !showAvatar && "pl-11"
+        isOwnMessage ? "justify-end" : "justify-start"
     );
 
     const messageBubbleClasses = cn(
@@ -104,14 +103,6 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
 
     return (
         <div className={messageContainerClasses}>
-            {!isOwnMessage && sender && showAvatar && (
-                <Avatar className="h-8 w-8">
-                    <AvatarFallback className="text-sm bg-primary/20 text-primary font-semibold">
-                        {sender.avatarFallback}
-                    </AvatarFallback>
-                </Avatar>
-            )}
-
             <div className={messageBubbleClasses}>
                 {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} senderName={replySenderName} />}
 
