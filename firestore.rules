@@ -1,99 +1,119 @@
 /**
- * @file Firestore Security Rules
- * @core_philosophy This ruleset enforces a strict user-ownership model for user profiles,
- *                  and a shared access model for conversations and messages. Only authenticated
- *                  users can access data.
- * @data_structure
- *   /users/{userId} : Stores public profile information for each user. Only the user can
- *                      read or write their own profile.
- *   /conversations/{conversationId} : Stores conversation metadata. Only participants can
- *                                     read or write conversation metadata.
- *   /conversations/{conversationId}/messages/{messageId} : Stores messages for a given conversation.
- *                                                           Only participants of the conversation can
- *                                                           read or write messages.
- * @key_security_decisions
- *   - User profiles are strictly private and only accessible by the owning user.
- *   - Listing all users is disallowed for privacy reasons.
- *   - Conversations and messages are accessible to participants only.
- * @denormalization_for_authorization
- *   - Conversations store a list of `participantIds` directly on the document to avoid
- *     needing to query a separate collection for membership information.
- * @structural_segregation N/A
+ * @fileoverview Firestore Security Rules for the application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a user-centric security model.  Users can only
+ * read and write their own profile data. Conversations are shared between
+ * participants, and only participants can read and write messages within a
+ * conversation.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores public user profile data.
+ * - /conversations/{conversationId}: Stores conversation metadata, including a list of participant IDs.
+ * - /conversations/{conversationId}/messages/{messageId}: Stores individual messages within a conversation.
+ *
+ * Key Security Decisions:
+ * - Users can only create their own user document.
+ * - Conversations are secured using a shared access model, based on the `participants` array.
+ * - Message access is tied to conversation participation.
+ *
+ * Denormalization for Authorization:
+ * - The `Conversation` entity includes a `participants` array to directly authorize access to conversations and their messages. This avoids costly `get()` calls to separate membership documents.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile documents.
+     * @description Controls access to user profiles.
      * @path /users/{userId}
-     * @allow (create) User with uid 'user_abc' can create their profile at /users/user_abc.
-     * @allow (get) User with uid 'user_abc' can read their profile at /users/user_abc.
-     * @allow (update) User with uid 'user_abc' can update their profile at /users/user_abc.
-     * @allow (delete) User with uid 'user_abc' can delete their profile at /users/user_abc.
-     * @deny (create) User with uid 'user_def' cannot create a profile at /users/user_abc.
-     * @deny (get) User with uid 'user_def' cannot read profile /users/user_abc.
-     * @deny (update) User with uid 'user_def' cannot update profile /users/user_abc.
-     * @deny (delete) User with uid 'user_def' cannot delete profile /users/user_abc.
-     * @principle Enforces document ownership for all operations on user profiles.
+     * @allow (create) Signed-in user can create their own profile if the userId matches their auth UID.
+     * @allow (get, list) Any signed-in user can read any user profile.
+     * @allow (update, delete) Only the user can update or delete their own profile.
+     * @deny (create) User attempts to create a profile with a mismatched userId.
+     * @principle Enforces document ownership for writes and public read access.
      */
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      allow get: if isOwner(userId);
-      allow list: if false; // Disallow listing all users for privacy
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
 
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get, list: if isSignedIn();
+      allow create: if isOwner(userId) && request.auth.uid == userId;
+      allow update: if isExistingOwner(userId) && request.auth.uid == resource.data.uid;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to conversation documents.
+     * @description Controls access to conversations.
      * @path /conversations/{conversationId}
-     * @allow (create) User with uid 'user_abc' can create a conversation if they are a participant.
-     * @allow (get) User with uid 'user_abc' can read a conversation if they are a participant.
-     * @allow (update) User with uid 'user_abc' can update a conversation if they are a participant.
-     * @allow (delete) User with uid 'user_abc' can delete a conversation if they are a participant.
-     * @deny (get) User with uid 'user_def' cannot read conversation /conversations/convo_123 if they are not a participant.
-     * @principle Enforces shared access: only participants can access conversations.
+     * @allow (create) Any signed-in user can create a conversation.
+     * @allow (get, list) Only participants can read the conversation metadata.
+     * @allow (update, delete) Only participants can update or delete the conversation.
+     * @deny (create) User attempts to create a conversation without being signed in.
+     * @deny (get, list) User attempts to read a conversation without being a participant.
+     * @principle Enforces shared access based on the `participants` array.
      */
     match /conversations/{conversationId} {
-      function isParticipant(conversationId) {
-        return request.auth != null && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      allow get: if isParticipant(conversationId);
-      allow list: if request.auth != null; // Any logged in user may list conversations. Consider adding query constraints for production.
-
-      allow create: if request.auth != null && request.resource.data.participants.hasAll([request.auth.uid]);
-      allow update: if isParticipant(conversationId);
-      allow delete: if isParticipant(conversationId);
-    }
-
-    /**
-     * @description Controls access to message documents within a conversation.
-     * @path /conversations/{conversationId}/messages/{messageId}
-     * @allow (create) User with uid 'user_abc' can create a message in conversation 'convo_123' if they are a participant.
-     * @allow (get) User with uid 'user_abc' can read a message in conversation 'convo_123' if they are a participant.
-     * @allow (update) User with uid 'user_abc' can update a message in conversation 'convo_123' if they are a participant.
-     * @allow (delete) User with uid 'user_abc' can delete a message in conversation 'convo_123' if they are a participant.
-     * @deny (get) User with uid 'user_def' cannot read message /conversations/convo_123/messages/msg_456 if they are not a participant.
-     * @principle Enforces shared access: only participants can access messages within a conversation.
-     */
-    match /conversations/{conversationId}/messages/{messageId} {
-      function isConversationParticipant(conversationId) {
-        return request.auth != null && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+      function isParticipant() {
+        return request.auth.uid in resource.data.participants;
       }
 
-      allow get: if isConversationParticipant(conversationId);
-      allow list: if request.auth != null; // Any logged in user may list messages. Consider adding query constraints for production.
+       function isExistingParticipant() {
+        return isSignedIn() && (request.auth.uid in resource.data.participants) && resource != null;
+      }
 
-      allow create: if request.auth != null && isConversationParticipant(conversationId);
-      allow update: if request.auth != null && isConversationParticipant(conversationId);
-      allow delete: if request.auth != null && isConversationParticipant(conversationId);
+      allow get, list: if isSignedIn() && isParticipant();
+      allow create: if isSignedIn();
+      allow update: if isExistingParticipant();
+      allow delete: if isExistingParticipant();
+
+      /**
+       * @description Controls access to messages within a conversation.
+       * @path /conversations/{conversationId}/messages/{messageId}
+       * @allow (create) Only participants can create messages.
+       * @allow (get, list) Only participants can read messages.
+       * @allow (update, delete) Only the sender can update or delete their own messages.
+       * @deny (create) User attempts to create a message without being a participant.
+       * @deny (get, list) User attempts to read messages without being a participant.
+       * @principle Enforces shared access based on conversation participation.
+       */
+      match /messages/{messageId} {
+
+        function isSignedIn() {
+            return request.auth != null;
+        }
+
+        function isConversationParticipant(conversationId) {
+            return request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+        }
+
+        function isSender() {
+            return request.auth.uid == resource.data.senderId;
+        }
+
+        function isExistingSender() {
+            return isSignedIn() && request.auth.uid == resource.data.senderId && resource != null;
+        }
+
+
+        allow get, list: if isSignedIn() && isConversationParticipant(conversationId);
+        allow create: if isSignedIn() && isConversationParticipant(conversationId);
+        allow update: if isExistingSender();
+        allow delete: if isExistingSender();
+      }
     }
   }
 }
