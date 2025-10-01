@@ -72,7 +72,8 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
 
     const messageContainerClasses = cn(
         "group relative flex items-start gap-3",
-        isOwnMessage ? "justify-end" : showAvatar ? "items-start" : "pl-11"
+        isOwnMessage ? "justify-end" : "items-start",
+        !isOwnMessage && !showAvatar && "pl-11"
     );
 
     const messageBubbleClasses = cn(
