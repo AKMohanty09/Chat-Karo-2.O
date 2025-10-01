@@ -18,6 +18,7 @@ import { useFirestore } from "@/firebase";
 type MessageProps = {
     message: MessageType;
     isOwnMessage: boolean;
+    showAvatar: boolean;
     onDelete: (messageId: string) => void;
     onReply: (message: MessageType) => void;
 };
@@ -64,13 +65,14 @@ function VoiceContent() {
     );
 }
 
-export function Message({ message, isOwnMessage, onDelete, onReply }: MessageProps) {
+export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }: MessageProps) {
     const firestore = useFirestore();
     const { data: sender } = useDoc<UserProfile>(doc(firestore, 'users', message.senderId));
     const { data: replySender } = useDoc<UserProfile>(message.replyTo?.senderId ? doc(firestore, 'users', message.replyTo.senderId) : null);
 
     const messageContainerClasses = cn(
         "group relative flex items-start gap-3",
+        !showAvatar && !isOwnMessage && "pl-11", // Add padding to align non-avatar messages
         isOwnMessage && "justify-end"
     );
 
@@ -102,7 +104,7 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
 
     return (
         <div className={messageContainerClasses}>
-            {!isOwnMessage && sender && (
+            {!isOwnMessage && sender && showAvatar && (
                 <Avatar className="h-8 w-8">
                     <AvatarFallback className="text-sm bg-primary/20 text-primary font-semibold">
                         {sender.avatarFallback}

@@ -240,17 +240,22 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     return (
         <div className="flex h-screen flex-col bg-muted/20 dark:bg-background">
             <ChatHeader user={otherParticipant} isTyping={isOtherUserTyping} />
-            <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+            <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-2">
                 {messagesLoading && <p className="text-center text-muted-foreground">Loading messages...</p>}
-                {messages?.map((msg) => (
-                    <Message 
-                        key={msg.id} 
-                        message={msg} 
-                        isOwnMessage={msg.senderId === loggedInUserId}
-                        onDelete={handleDeleteMessage}
-                        onReply={onReply}
-                    />
-                ))}
+                {messages?.map((msg, index) => {
+                    const prevMessage = messages[index - 1];
+                    const showAvatar = !prevMessage || prevMessage.senderId !== msg.senderId;
+                    return (
+                        <Message 
+                            key={msg.id} 
+                            message={msg} 
+                            isOwnMessage={msg.senderId === loggedInUserId}
+                            showAvatar={showAvatar}
+                            onDelete={handleDeleteMessage}
+                            onReply={onReply}
+                        />
+                    );
+                })}
             </main>
             <MessageInput 
                 onSendMessage={handleSendMessage} 
