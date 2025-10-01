@@ -52,36 +52,39 @@ export default function Home() {
     };
 
     const connectedRef = ref(db, '.info/connected');
-    onValue(connectedRef, (snap) => {
+    const unsubscribe = onValue(connectedRef, (snap) => {
         if (snap.val() === true) {
-            set(userStatusDatabaseRef, isOnlineForDatabase);
-
-            updateDoc(userStatusFirestoreRef, isOnlineForFirestore)
-              .catch(async (serverError) => {
-                const permissionError = new FirestorePermissionError({
-                  path: userStatusFirestoreRef.path,
-                  operation: 'update',
-                  requestResourceData: isOnlineForFirestore,
-                });
-                errorEmitter.emit('permission-error', permissionError);
-              });
-
             onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).then(() => {
-                onDisconnect(userStatusFirestoreRef).update(isOfflineForFirestore);
+                set(userStatusDatabaseRef, isOnlineForDatabase);
+            });
+            
+            onDisconnect(userStatusFirestoreRef).update(isOfflineForFirestore).then(() => {
+                updateDoc(userStatusFirestoreRef, isOnlineForFirestore)
+                  .catch(async (serverError) => {
+                    const permissionError = new FirestorePermissionError({
+                      path: userStatusFirestoreRef.path,
+                      operation: 'update',
+                      requestResourceData: isOnlineForFirestore,
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
+                  });
             });
         }
     });
 
+    return () => unsubscribe();
+
   }, [user, firestore]);
 
   const handleLogout = async () => {
-    if (user) {
+    if (user && firestore) {
         const db = getDatabase();
         const userStatusDatabaseRef = ref(db, '/status/' + user.uid);
         await set(userStatusDatabaseRef, { status: 'offline', lastChanged: rtdbServerTimestamp() });
+        
         const userStatusFirestoreRef = doc(firestore, '/users/' + user.uid);
         const offlineData = { presence: { status: 'offline', lastChanged: serverTimestamp() } };
-        await updateDoc(userStatusFirestoreRef, offlineData)
+        updateDoc(userStatusFirestoreRef, offlineData)
           .catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
               path: userStatusFirestoreRef.path,
@@ -127,4 +130,3 @@ export default function Home() {
     </div>
   );
 }
-

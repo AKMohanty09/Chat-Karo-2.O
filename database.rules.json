@@ -18,15 +18,6 @@
           ".write": "auth != null && auth.uid === $uid"
         }
       }
-    },
-    // This is a temporary rule to allow ChatView to check for conversation participants.
-    // In a production app, you might use a different data structure or custom claims.
-    "conversations": {
-      "$conversationId": {
-        "participants": {
-          ".read": "auth != null"
-        }
-      }
     }
   }
 }
