@@ -16,9 +16,9 @@ export default function ConversationPage({ params }: { params: { id: string } })
     const firestore = useFirestore();
 
     const conversationRef = useMemo(() => {
-        if (!firestore) return null;
+        if (!firestore || !params.id) return null;
         return doc(firestore, 'conversations', params.id);
-    }, [firestore, params.id]);
+    }, [firestore, params]);
 
     const { data: conversation, loading: conversationLoading } = useDoc<Conversation>(conversationRef);
     
