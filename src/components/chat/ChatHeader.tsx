@@ -34,7 +34,7 @@ type ChatHeaderProps = {
 
 export function ChatHeader({ user, isTyping, onClearChat }: ChatHeaderProps) {
     const statusText = isTyping ? "typing..." : user?.presence?.status === 'online' ? 'online' : 'offline';
-    const statusColor = user?.presence?.status === 'online' ? 'text-primary' : 'text-muted-foreground';
+    const statusColor = isTyping || user?.presence?.status === 'online' ? 'text-primary' : 'text-muted-foreground';
 
     return (
         <header className="flex items-center justify-between border-b bg-card p-2 md:p-3 shadow-sm">
