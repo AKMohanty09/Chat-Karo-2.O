@@ -9,7 +9,7 @@ import { LogOut, MessageSquarePlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { Conversation, UserProfile } from '@/lib/types';
 import { useEffect, useMemo } from 'react';
-import { getDatabase, ref, set, onDisconnect, serverTimestamp } from "firebase/database";
+import { getDatabase, ref, set, onDisconnect, serverTimestamp, onValue } from "firebase/database";
 
 export default function Home() {
   const auth = useAuth();
