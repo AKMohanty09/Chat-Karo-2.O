@@ -54,25 +54,36 @@ export default function Home() {
     const connectedRef = ref(db, '.info/connected');
     const unsubscribe = onValue(connectedRef, (snap) => {
         if (snap.val() === true) {
-            onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).then(() => {
-                set(userStatusDatabaseRef, isOnlineForDatabase);
+            // Set the user's status to 'online' in RTDB and Firestore
+            set(userStatusDatabaseRef, isOnlineForDatabase);
+            updateDoc(userStatusFirestoreRef, isOnlineForFirestore).catch(async (serverError) => {
+                const permissionError = new FirestorePermissionError({
+                    path: userStatusFirestoreRef.path,
+                    operation: 'update',
+                    requestResourceData: isOnlineForFirestore,
+                });
+                errorEmitter.emit('permission-error', permissionError);
             });
-            
-            onDisconnect(userStatusFirestoreRef).update(isOfflineForFirestore).then(() => {
-                updateDoc(userStatusFirestoreRef, isOnlineForFirestore)
-                  .catch(async (serverError) => {
-                    const permissionError = new FirestorePermissionError({
-                      path: userStatusFirestoreRef.path,
-                      operation: 'update',
-                      requestResourceData: isOnlineForFirestore,
-                    });
-                    errorEmitter.emit('permission-error', permissionError);
-                  });
-            });
+
+            // Set up the onDisconnect handlers
+            onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase);
+            // We can't use a Firestore onDisconnect directly, but RTDB onDisconnect can trigger a function.
+            // For now, we rely on the app setting offline status on logout/beforeunload.
+            // A more robust solution would use Cloud Functions triggered by RTDB.
         }
     });
 
-    return () => unsubscribe();
+    const handleBeforeUnload = () => {
+        set(userStatusDatabaseRef, isOfflineForDatabase);
+        updateDoc(userStatusFirestoreRef, isOfflineForFirestore);
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+        unsubscribe();
+        window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
 
   }, [user, firestore]);
 
@@ -84,7 +95,7 @@ export default function Home() {
         
         const userStatusFirestoreRef = doc(firestore, '/users/' + user.uid);
         const offlineData = { presence: { status: 'offline', lastChanged: serverTimestamp() } };
-        updateDoc(userStatusFirestoreRef, offlineData)
+        await updateDoc(userStatusFirestoreRef, offlineData)
           .catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
               path: userStatusFirestoreRef.path,

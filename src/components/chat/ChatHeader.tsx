@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 type ChatHeaderProps = {
     user?: UserProfile | null;
@@ -51,13 +52,13 @@ export function ChatHeader({ user, isTyping, onClearChat }: ChatHeaderProps) {
                                     {user.avatarFallback}
                                 </AvatarFallback>
                             </Avatar>
-                             {user.presence?.status === 'online' && !isTyping && (
+                             {user.presence?.status === 'online' && (
                                 <div className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-card" />
                             )}
                         </div>
                         <div>
                             <p className="font-semibold">{user.name}</p>
-                            <p className={`text-xs transition-colors ${statusColor}`}>{statusText}</p>
+                            <p className={cn("text-xs transition-colors", statusColor)}>{statusText}</p>
                         </div>
                     </>
                 ) : (
