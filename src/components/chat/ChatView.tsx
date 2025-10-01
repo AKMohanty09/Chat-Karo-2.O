@@ -6,12 +6,13 @@ import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFirestore, useCollection, useDoc } from "@/firebase";
-import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc } from "firebase/firestore";
+import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
 import { getDatabase, ref, onValue, off, set } from "firebase/database";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import { cn } from "@/lib/utils";
 
 type ChatViewProps = {
     conversation: Conversation;
@@ -197,7 +198,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
             .then(async () => {
                 // If it was the last message, update the conversation's lastMessage
                 if (conversation.lastMessage && messages?.slice(-1)[0]?.id === messageId) {
-                    const newLastMessage = messages.length > 1 ? messages[messages.length - 2] : { text: 'Message deleted', timestamp: serverTimestamp(), senderId: loggedInUserId };
+                    const newLastMessage = messages.length > 1 ? messages[messages.length - 2] : { text: 'Chat cleared', timestamp: serverTimestamp(), senderId: loggedInUserId };
                      const conversationDoc = doc(firestore, 'conversations', conversation.id);
                      const updateData = {
                          lastMessage: {
@@ -226,6 +227,47 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 errorEmitter.emit('permission-error', permissionError);
             });
     };
+    
+    const handleClearChat = async () => {
+        const messagesColRef = collection(firestore, 'conversations', conversation.id, 'messages');
+        try {
+            const querySnapshot = await getDocs(messagesColRef);
+            if (querySnapshot.empty) {
+                toast({ title: "Chat is already empty." });
+                return;
+            }
+            
+            const batch = writeBatch(firestore);
+            querySnapshot.forEach(doc => {
+                batch.delete(doc.ref);
+            });
+
+            // Also update the conversation's lastMessage
+            const conversationDocRef = doc(firestore, 'conversations', conversation.id);
+            batch.update(conversationDocRef, {
+                lastMessage: {
+                    text: 'Chat cleared',
+                    timestamp: serverTimestamp(),
+                    senderId: loggedInUserId,
+                },
+                [`unreadCounts.${loggedInUserId}`]: 0,
+                [`unreadCounts.${otherParticipantId}`]: 0,
+            });
+
+            await batch.commit();
+
+            toast({ title: "Chat cleared successfully." });
+
+        } catch (error) {
+             const permissionError = new FirestorePermissionError({
+                path: messagesColRef.path,
+                operation: 'delete',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+             toast({ variant: 'destructive', title: "Error", description: "Could not clear chat." });
+        }
+    };
+
 
     const [replyTo, setReplyTo] = useState<MessageType | undefined>(undefined);
 
@@ -239,16 +281,20 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
     return (
         <div className="flex h-screen flex-col bg-muted/20 dark:bg-background">
-            <ChatHeader user={otherParticipant} isTyping={isOtherUserTyping} />
+            <ChatHeader user={otherParticipant} isTyping={isOtherUserTyping} onClearChat={handleClearChat} />
             <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-2">
                 {messagesLoading && <p className="text-center text-muted-foreground">Loading messages...</p>}
-                {messages?.map((msg) => {
+                {!messagesLoading && messages?.length === 0 && <p className="text-center text-muted-foreground">No messages yet. Say hi!</p>}
+                {messages?.map((msg, index) => {
+                    const prevMessage = index > 0 ? messages[index - 1] : null;
+                    const showAvatar = !prevMessage || prevMessage.senderId !== msg.senderId;
+
                     return (
                         <Message 
                             key={msg.id} 
                             message={msg} 
                             isOwnMessage={msg.senderId === loggedInUserId}
-                            showAvatar={false}
+                            showAvatar={showAvatar}
                             onDelete={handleDeleteMessage}
                             onReply={onReply}
                         />

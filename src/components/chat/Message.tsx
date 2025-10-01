@@ -72,14 +72,14 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
 
     const messageContainerClasses = cn(
         "group relative flex w-full items-start gap-3",
-        isOwnMessage ? "justify-end" : "justify-start"
+        isOwnMessage ? "justify-end" : "justify-start",
     );
 
     const messageBubbleClasses = cn(
         "max-w-[75%] rounded-lg p-3",
         isOwnMessage
             ? "rounded-br-none bg-primary text-primary-foreground"
-            : "rounded-bl-none bg-card shadow-sm"
+            : "rounded-bl-none bg-card shadow-sm dark:bg-card"
     );
 
     const formatTimestamp = (timestamp: any) => {
@@ -103,6 +103,13 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
 
     return (
         <div className={messageContainerClasses}>
+            {!isOwnMessage && showAvatar && sender ? (
+                <Avatar className="h-8 w-8">
+                    <AvatarFallback>{sender.avatarFallback}</AvatarFallback>
+                </Avatar>
+            ) : !isOwnMessage ? (
+                <div className="w-8" />
+            ) : null}
             <div className={messageBubbleClasses}>
                 {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} senderName={replySenderName} />}
 

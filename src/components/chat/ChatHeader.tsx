@@ -3,17 +3,35 @@
 
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MoreVertical, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "./ThemeToggle";
 import type { UserProfile } from "@/lib/types";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 type ChatHeaderProps = {
     user?: UserProfile | null;
     isTyping: boolean;
+    onClearChat: () => void;
 }
 
-export function ChatHeader({ user, isTyping }: ChatHeaderProps) {
+export function ChatHeader({ user, isTyping, onClearChat }: ChatHeaderProps) {
     const statusText = isTyping ? "typing..." : user?.presence?.status === 'online' ? 'online' : 'offline';
     const statusColor = user?.presence?.status === 'online' ? 'text-primary' : 'text-muted-foreground';
 
@@ -46,7 +64,40 @@ export function ChatHeader({ user, isTyping }: ChatHeaderProps) {
                     <p className="font-semibold">New Chat</p>
                 )}
             </div>
-            <ThemeToggle />
+            <div className="flex items-center">
+                 <AlertDialog>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                                <MoreVertical />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                            <AlertDialogTrigger asChild>
+                                <DropdownMenuItem className="text-destructive focus:text-destructive">
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    <span>Clear Chat</span>
+                                </DropdownMenuItem>
+                            </AlertDialogTrigger>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                     <AlertDialogContent>
+                        <AlertDialogHeader>
+                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently delete all messages in this conversation for everyone.
+                        </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={onClearChat} className="bg-destructive hover:bg-destructive/90">
+                            Clear Chat
+                        </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+                <ThemeToggle />
+            </div>
         </header>
     )
 }
