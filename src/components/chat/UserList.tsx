@@ -8,6 +8,9 @@ import { collection, addDoc, query, where, getDocs, serverTimestamp } from "fire
 import type { UserProfile } from "@/lib/types";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
+
 
 type UserListProps = {
     users: UserProfile[];
@@ -25,25 +28,28 @@ export function UserList({ users }: UserListProps) {
 
         setCreatingChat(true);
 
-        const conversationsRef = collection(firestore, 'conversations');
-        // Check if a conversation already exists between these two users
-        const q = query(conversationsRef, 
-            where('participants', 'in', [[loggedInUser.uid, targetUser.uid], [targetUser.uid, loggedInUser.uid]])
-        );
-
         try {
+            const conversationsRef = collection(firestore, 'conversations');
+            // Check if a conversation already exists between these two users
+            const q = query(conversationsRef, 
+                where('participants', 'in', [[loggedInUser.uid, targetUser.uid], [targetUser.uid, loggedInUser.uid]])
+            );
             const querySnapshot = await getDocs(q);
             let existingConvId: string | null = null;
             
             if (!querySnapshot.empty) {
-                existingConvId = querySnapshot.docs[0].id;
+                // Check permissions on existing conversations
+                const accessibleDocs = querySnapshot.docs.filter(doc => doc.data().participants.includes(loggedInUser.uid));
+                if(accessibleDocs.length > 0) {
+                    existingConvId = accessibleDocs[0].id;
+                }
             }
 
             if (existingConvId) {
                 router.push(`/conversations/${existingConvId}`);
             } else {
                 // Create a new conversation
-                const newConv = await addDoc(conversationsRef, {
+                const newConvData = {
                     participants: [loggedInUser.uid, targetUser.uid],
                     lastMessage: {
                         text: 'Conversation started',
@@ -54,16 +60,36 @@ export function UserList({ users }: UserListProps) {
                         [loggedInUser.uid]: 0,
                         [targetUser.uid]: 0,
                     }
-                });
-                router.push(`/conversations/${newConv.id}`);
+                };
+
+                addDoc(conversationsRef, newConvData)
+                    .then((newDocRef) => {
+                        router.push(`/conversations/${newDocRef.id}`);
+                    })
+                    .catch(async (serverError) => {
+                        const permissionError = new FirestorePermissionError({
+                          path: conversationsRef.path,
+                          operation: 'create',
+                          requestResourceData: newConvData,
+                        });
+                        errorEmitter.emit('permission-error', permissionError);
+                    });
             }
-        } catch (error) {
-            console.error("Error creating or finding chat:", error);
-            toast({
-                variant: "destructive",
-                title: "Error",
-                description: "Could not start a new conversation."
-            })
+        } catch (error: any) {
+            // This will catch errors from getDocs if rules deny read access
+            if (error.code === 'permission-denied') {
+                const permissionError = new FirestorePermissionError({
+                  path: '/conversations',
+                  operation: 'list',
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            } else {
+                 toast({
+                    variant: "destructive",
+                    title: "Error",
+                    description: "Could not start a new conversation."
+                })
+            }
         } finally {
             setCreatingChat(false);
         }

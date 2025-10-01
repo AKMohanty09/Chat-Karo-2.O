@@ -2,13 +2,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { onSnapshot, query, collection, getDocs, type Query, type DocumentData } from 'firebase/firestore';
-import { useFirestore } from '../provider';
-
-interface DocWithId<T> extends DocumentData {
-    id: string;
-    data: T;
-}
+import { onSnapshot, type Query, type DocumentData } from 'firebase/firestore';
+import { errorEmitter } from '../error-emitter';
+import { FirestorePermissionError } from '../errors';
 
 export function useCollection<T>(q: Query<DocumentData> | null) {
   const [data, setData] = useState<Array<T & { id: string }> | null>(null);
@@ -31,11 +27,21 @@ export function useCollection<T>(q: Query<DocumentData> | null) {
         })) as Array<T & { id: string }>;
         setData(docs);
         setLoading(false);
+        setError(null);
       },
-      (err) => {
-        console.error("useCollection error:", err);
-        setError(err);
+      async (serverError) => {
+        // This is our new error handler for snapshot listeners
+        const path = (q as any)._query.path.segments.join('/');
+        const permissionError = new FirestorePermissionError({
+          path: path,
+          operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+
+        // Also update local component state
+        setError(permissionError);
         setLoading(false);
+        setData(null);
       }
     );
 

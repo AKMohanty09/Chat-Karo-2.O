@@ -4,12 +4,14 @@
 import { ChatList } from '@/components/chat/ChatList';
 import { NewChatSheet } from '@/components/chat/NewChatSheet';
 import { useAuth, useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { LogOut, MessageSquarePlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { Conversation, UserProfile } from '@/lib/types';
 import { useEffect, useMemo } from 'react';
-import { getDatabase, ref, set, onDisconnect, serverTimestamp, onValue } from "firebase/database";
+import { getDatabase, ref, set, onDisconnect, serverTimestamp as rtdbServerTimestamp, onValue } from "firebase/database";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function Home() {
   const auth = useAuth();
@@ -27,12 +29,12 @@ export default function Home() {
 
     const isOfflineForDatabase = {
       status: 'offline',
-      lastChanged: serverTimestamp(),
+      lastChanged: rtdbServerTimestamp(),
     };
 
     const isOnlineForDatabase = {
       status: 'online',
-      lastChanged: serverTimestamp(),
+      lastChanged: rtdbServerTimestamp(),
     };
     
     const isOfflineForFirestore = {
@@ -49,7 +51,16 @@ export default function Home() {
     onValue(connectedRef, (snap) => {
         if (snap.val() === true) {
             set(userStatusDatabaseRef, isOnlineForDatabase);
-            updateDoc(userStatusFirestoreRef, isOnlineForFirestore);
+
+            updateDoc(userStatusFirestoreRef, isOnlineForFirestore)
+              .catch(async (serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: userStatusFirestoreRef.path,
+                  operation: 'update',
+                  requestResourceData: isOnlineForFirestore,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+              });
 
             onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).then(() => {
                 onDisconnect(userStatusFirestoreRef).update(isOfflineForFirestore);
@@ -63,9 +74,17 @@ export default function Home() {
     if (user) {
         const db = getDatabase();
         const userStatusDatabaseRef = ref(db, '/status/' + user.uid);
-        await set(userStatusDatabaseRef, { status: 'offline', lastChanged: serverTimestamp() });
+        await set(userStatusDatabaseRef, { status: 'offline', lastChanged: rtdbServerTimestamp() });
         const userStatusFirestoreRef = doc(firestore, '/users/' + user.uid);
-        await updateDoc(userStatusFirestoreRef, { 'presence.status': 'offline', 'presence.lastChanged': serverTimestamp() });
+        await updateDoc(userStatusFirestoreRef, { 'presence.status': 'offline', 'presence.lastChanged': serverTimestamp() })
+          .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+              path: userStatusFirestoreRef.path,
+              operation: 'update',
+              requestResourceData: { 'presence.status': 'offline' },
+            });
+            errorEmitter.emit('permission-error', permissionError);
+          });
     }
     await auth.signOut();
     router.push('/login');

@@ -5,13 +5,13 @@ import { ChatHeader } from "./ChatHeader";
 import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFirestore, useCollection, useDoc, useUser, useFirebase } from "@/firebase";
-import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, where, getDocs, deleteDoc } from "firebase/firestore";
+import { useFirestore, useCollection, useDoc } from "@/firebase";
+import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
-import { getDatabase, ref, onValue, off, set, serverTimestamp as rtdbServerTimestamp } from "firebase/database";
+import { getDatabase, ref, onValue, off, set } from "firebase/database";
 import { useToast } from "@/hooks/use-toast";
-import { useRouter } from "next/navigation";
-
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 type ChatViewProps = {
     conversation: Conversation;
@@ -19,12 +19,15 @@ type ChatViewProps = {
 };
 
 export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
-    const { firestore } = useFirebase();
-    const router = useRouter();
+    const firestore = useFirestore();
     const otherParticipantId = conversation.participants.find(p => p !== loggedInUserId);
     const { toast } = useToast();
 
-    const { data: otherParticipant } = useDoc<UserProfile>(otherParticipantId ? doc(firestore, 'users', otherParticipantId) : null);
+    const otherParticipantRef = useMemo(() => {
+        if (!firestore || !otherParticipantId) return null;
+        return doc(firestore, 'users', otherParticipantId);
+    }, [firestore, otherParticipantId]);
+    const { data: otherParticipant } = useDoc<UserProfile>(otherParticipantRef);
 
     const messagesQuery = useMemo(() => 
         query(collection(firestore, 'conversations', conversation.id, 'messages'), orderBy('timestamp', 'asc')),
@@ -55,8 +58,11 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
         return () => {
             off(typingRef, 'value', onTypingChange);
+            // Clear typing status when leaving
+            const myTypingRef = ref(db, `typing/${conversation.id}/${loggedInUserId}`);
+            set(myTypingRef, false);
         };
-    }, [conversation.id, otherParticipantId]);
+    }, [conversation.id, otherParticipantId, loggedInUserId]);
 
     const updateTypingStatus = (typing: boolean) => {
         if (typing !== isTyping) {
@@ -77,24 +83,29 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         }, 3000);
     };
 
-
+    // Scroll logic
     useEffect(() => {
-        // Scroll to bottom on initial load
-        if (mainContentRef.current) {
-            mainContentRef.current.scrollTop = mainContentRef.current.scrollHeight;
-        }
-    }, []);
-
-    useEffect(() => {
-        // Smart scroll-to-bottom
         const mainEl = mainContentRef.current;
-        if (mainEl) {
-            const isScrolledToBottom = mainEl.scrollHeight - mainEl.clientHeight <= mainEl.scrollTop + 100; // 100px threshold
+        if (!mainEl) return;
+    
+        // Scroll to bottom on initial load (when messages finish loading)
+        if (!messagesLoading && messages) {
+          const isInitialLoad = mainEl.dataset.initialLoad !== 'done';
+          if (isInitialLoad) {
+            mainEl.scrollTop = mainEl.scrollHeight;
+            mainEl.dataset.initialLoad = 'done';
+            return;
+          }
+        }
+    
+        // Smart scroll-to-bottom for new messages
+        if (messages && messages.length > 0) {
+            const isScrolledToBottom = mainEl.scrollHeight - mainEl.clientHeight <= mainEl.scrollTop + 150; // 150px threshold
             if (isScrolledToBottom) {
                 mainEl.scrollTop = mainEl.scrollHeight;
             }
         }
-    }, [messages]);
+      }, [messages, messagesLoading]);
 
 
     // Mark messages as read
@@ -115,13 +126,20 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                  batch.update(convRef, {
                     [`unreadCounts.${loggedInUserId}`]: 0
                  });
-                 batch.commit().catch(console.error);
+                 batch.commit().catch(async (serverError) => {
+                    const permissionError = new FirestorePermissionError({
+                      path: convRef.path,
+                      operation: 'update',
+                      requestResourceData: { [`unreadCounts.${loggedInUserId}`]: 0 },
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
+                 });
             }
         }
     }, [messages, firestore, loggedInUserId, conversation.id]);
     
     
-    const handleSendMessage = async (text: string, replyTo?: MessageType) => {
+    const handleSendMessage = (text: string, replyTo?: MessageType) => {
         if (text.trim()) {
             updateTypingStatus(false);
             if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
@@ -139,51 +157,74 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 newMessage.replyTo = replyToData;
             }
 
-            await addDoc(messagesCol, newMessage);
+            addDoc(messagesCol, newMessage)
+              .catch(async (serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: messagesCol.path,
+                  operation: 'create',
+                  requestResourceData: newMessage,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+              });
+
 
             // Update the last message and unread count on the conversation
             const conversationDoc = doc(firestore, 'conversations', conversation.id);
             const currentUnread = conversation.unreadCounts?.[otherParticipantId!] || 0;
-            await updateDoc(conversationDoc, {
+            const updateData = {
                 lastMessage: {
                     text,
                     timestamp: serverTimestamp(),
                     senderId: loggedInUserId,
                 },
                 [`unreadCounts.${otherParticipantId}`]: currentUnread + 1,
-            });
+            };
+            updateDoc(conversationDoc, updateData)
+              .catch(async (serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: conversationDoc.path,
+                  operation: 'update',
+                  requestResourceData: updateData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+              });
         }
     };
     
-    const handleDeleteMessage = async (messageId: string) => {
-        try {
-            const messageRef = doc(firestore, 'conversations', conversation.id, 'messages', messageId);
-            await deleteDoc(messageRef);
-
-            // If it was the last message, update the conversation's lastMessage
-            if (conversation.lastMessage && messages?.slice(-1)[0]?.id === messageId) {
-                const newLastMessage = messages.length > 1 ? messages[messages.length - 2] : { text: 'Message deleted', timestamp: serverTimestamp(), senderId: loggedInUserId };
-                 const conversationDoc = doc(firestore, 'conversations', conversation.id);
-                 await updateDoc(conversationDoc, {
-                     lastMessage: {
-                         text: newLastMessage.text,
-                         timestamp: newLastMessage.timestamp,
-                         senderId: newLastMessage.senderId,
-                     }
-                 });
-            }
-
-            toast({
-                title: "Message Deleted",
+    const handleDeleteMessage = (messageId: string) => {
+        const messageRef = doc(firestore, 'conversations', conversation.id, 'messages', messageId);
+        deleteDoc(messageRef)
+            .then(async () => {
+                // If it was the last message, update the conversation's lastMessage
+                if (conversation.lastMessage && messages?.slice(-1)[0]?.id === messageId) {
+                    const newLastMessage = messages.length > 1 ? messages[messages.length - 2] : { text: 'Message deleted', timestamp: serverTimestamp(), senderId: loggedInUserId };
+                     const conversationDoc = doc(firestore, 'conversations', conversation.id);
+                     const updateData = {
+                         lastMessage: {
+                             text: newLastMessage.text,
+                             timestamp: newLastMessage.timestamp,
+                             senderId: newLastMessage.senderId,
+                         }
+                     };
+                     await updateDoc(conversationDoc, updateData)
+                        .catch(async (serverError) => {
+                            const permissionError = new FirestorePermissionError({
+                                path: conversationDoc.path,
+                                operation: 'update',
+                                requestResourceData: updateData,
+                            });
+                            errorEmitter.emit('permission-error', permissionError);
+                        });
+                }
+                toast({ title: "Message Deleted" });
+            })
+            .catch(async (serverError) => {
+                const permissionError = new FirestorePermissionError({
+                    path: messageRef.path,
+                    operation: 'delete',
+                });
+                errorEmitter.emit('permission-error', permissionError);
             });
-        } catch (error) {
-            console.error("Error deleting message:", error);
-            toast({
-                variant: "destructive",
-                title: "Error",
-                description: "Could not delete the message."
-            });
-        }
     };
 
     const [replyTo, setReplyTo] = useState<MessageType | undefined>(undefined);

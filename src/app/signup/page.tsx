@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -15,6 +16,8 @@ import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
 import { useFirestore } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 
 const signupSchema = z.object({
@@ -52,14 +55,24 @@ export default function SignupPage() {
         avatarFallback: values.name.charAt(0).toUpperCase(),
       };
       
-      await setDoc(doc(firestore, "users", user.uid), userProfile);
+      const userDocRef = doc(firestore, "users", user.uid);
+      setDoc(userDocRef, userProfile)
+        .then(() => {
+            toast({
+              title: "Account created!",
+              description: "You have been successfully signed up.",
+            });
+            router.push("/");
+        })
+        .catch(async (serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: userDocRef.path,
+            operation: 'create',
+            requestResourceData: userProfile,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
 
-      toast({
-        title: "Account created!",
-        description: "You have been successfully signed up.",
-      });
-
-      router.push("/");
     } catch (error: any) {
       console.error("Signup Error:", error);
       toast({
