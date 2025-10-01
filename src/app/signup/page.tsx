@@ -10,6 +10,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { MessageSquarePlus } from "lucide-react";
+import { useAuth } from "@/firebase";
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
+import { useFirestore } from "@/firebase";
+import { useToast } from "@/hooks/use-toast";
+
 
 const signupSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -19,6 +25,10 @@ const signupSchema = z.object({
 
 export default function SignupPage() {
   const router = useRouter();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
   const form = useForm<z.infer<typeof signupSchema>>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
@@ -28,10 +38,36 @@ export default function SignupPage() {
     },
   });
 
-  const onSubmit = (values: z.infer<typeof signupSchema>) => {
-    console.log("Signup values:", values);
-    // In a real app, you'd handle user creation here
-    router.push("/");
+  const onSubmit = async (values: z.infer<typeof signupSchema>) => {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+      const user = userCredential.user;
+
+      await updateProfile(user, { displayName: values.name });
+
+      const userProfile = {
+        uid: user.uid,
+        name: values.name,
+        email: values.email,
+        avatarFallback: values.name.charAt(0).toUpperCase(),
+      };
+      
+      await setDoc(doc(firestore, "users", user.uid), userProfile);
+
+      toast({
+        title: "Account created!",
+        description: "You have been successfully signed up.",
+      });
+
+      router.push("/");
+    } catch (error: any) {
+      console.error("Signup Error:", error);
+      toast({
+        variant: "destructive",
+        title: "Uh oh! Something went wrong.",
+        description: error.message || "There was a problem with your signup.",
+      });
+    }
   };
 
   return (
@@ -89,8 +125,8 @@ export default function SignupPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full">
-                Create Account
+              <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? "Creating Account..." : "Create Account"}
               </Button>
             </form>
           </Form>
