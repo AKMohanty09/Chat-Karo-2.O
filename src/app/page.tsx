@@ -38,16 +38,16 @@ export default function Home() {
     };
     
     const isOfflineForFirestore = {
-        'presence': {
-            'status': 'offline',
-            'lastChanged': serverTimestamp(),
+        presence: {
+            status: 'offline',
+            lastChanged: serverTimestamp(),
         }
     };
     
     const isOnlineForFirestore = {
-        'presence': {
-            'status': 'online',
-            'lastChanged': serverTimestamp(),
+        presence: {
+            status: 'online',
+            lastChanged: serverTimestamp(),
         }
     };
 
@@ -80,12 +80,13 @@ export default function Home() {
         const userStatusDatabaseRef = ref(db, '/status/' + user.uid);
         await set(userStatusDatabaseRef, { status: 'offline', lastChanged: rtdbServerTimestamp() });
         const userStatusFirestoreRef = doc(firestore, '/users/' + user.uid);
-        await updateDoc(userStatusFirestoreRef, { 'presence.status': 'offline', 'presence.lastChanged': serverTimestamp() })
+        const offlineData = { presence: { status: 'offline', lastChanged: serverTimestamp() } };
+        await updateDoc(userStatusFirestoreRef, offlineData)
           .catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
               path: userStatusFirestoreRef.path,
               operation: 'update',
-              requestResourceData: { 'presence.status': 'offline' },
+              requestResourceData: offlineData,
             });
             errorEmitter.emit('permission-error', permissionError);
           });
@@ -126,3 +127,4 @@ export default function Home() {
     </div>
   );
 }
+
