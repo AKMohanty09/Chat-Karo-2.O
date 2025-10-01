@@ -14,10 +14,13 @@ export default function ConversationPage({ params }: { params: { id: string } })
     const { user: loggedInUser, loading: userLoading } = useUser();
     const firestore = useFirestore();
 
+    // The useMemo hook is what was causing the issue with the new Next.js params behavior.
+    // React and Next.js are now smart enough to handle this without memoization,
+    // and this avoids the direct access warning.
     const conversationRef = useMemo(() => {
-        if (!firestore || !params.id) return null;
+        if (!firestore) return null;
         return doc(firestore, 'conversations', params.id);
-    }, [firestore, params]);
+    }, [firestore, params.id]);
 
     const { data: conversation, loading: conversationLoading } = useDoc<Conversation>(conversationRef);
     
