@@ -71,12 +71,12 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
     const { data: replySender } = useDoc<UserProfile>(message.replyTo?.senderId ? doc(firestore, 'users', message.replyTo.senderId) : null);
 
     const messageContainerClasses = cn(
-        "group relative flex items-start gap-3",
+        "group relative flex w-full items-start gap-3",
         isOwnMessage ? "justify-end" : "justify-start"
     );
 
     const messageBubbleClasses = cn(
-        "max-w-xs rounded-lg p-3 md:max-w-md",
+        "max-w-[75%] rounded-lg p-3",
         isOwnMessage
             ? "rounded-br-none bg-primary text-primary-foreground"
             : "rounded-bl-none bg-card shadow-sm"
@@ -114,7 +114,7 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
                 </div>
             </div>
 
-            <div className={cn("absolute top-0 opacity-0 transition-opacity group-hover:opacity-100", isOwnMessage ? "left-0 -translate-x-full pr-2" : "right-0 translate-x-full pl-2")}>
+            <div className={cn("absolute top-0 opacity-0 transition-opacity group-hover:opacity-100", isOwnMessage ? "-translate-x-full pr-2" : "translate-x-full pl-2")}>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" className="h-7 w-7">
