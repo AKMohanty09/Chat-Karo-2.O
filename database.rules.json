@@ -3,21 +3,14 @@
   "rules": {
     "status": {
       "$uid": {
-        // A user can only write to their own status node
-        ".write": "auth != null && auth.uid === $uid",
-        // Any authenticated user can read anyone's status
-        ".read": "auth != null"
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
       }
     },
     "typing": {
       "$conversationId": {
-        // Only participants of the conversation can read typing indicators
-        // This rule is tricky without access to Firestore data.
-        // For simplicity, we'll allow any authenticated user to read.
-        // A more secure setup would use a function to check conversation participants in Firestore.
         ".read": "auth != null",
         "$uid": {
-          // A user can only write to their own typing indicator node
           ".write": "auth != null && auth.uid === $uid"
         }
       }

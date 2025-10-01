@@ -52,6 +52,18 @@ export default function Home() {
     };
 
     const connectedRef = ref(db, '.info/connected');
+
+    // Set up onDisconnect first
+    onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).then(() => {
+        // This is a client-side only operation and doesn't need a permission error handler for the onDisconnect itself.
+    });
+     onDisconnect(userStatusFirestoreRef).update(isOfflineForFirestore).then(() => {
+        // Firestore onDisconnect is best-effort and might not always fire. 
+        // We rely on the RTDB one as the primary mechanism.
+        // A cloud function triggered by RTDB status change would be the most robust solution.
+    });
+
+
     const unsubscribe = onValue(connectedRef, (snap) => {
         if (snap.val() === true) {
             // Set the user's status to 'online' in RTDB and Firestore
@@ -64,18 +76,15 @@ export default function Home() {
                 });
                 errorEmitter.emit('permission-error', permissionError);
             });
-
-            // Set up the onDisconnect handlers
-            onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase);
-            // We can't use a Firestore onDisconnect directly, but RTDB onDisconnect can trigger a function.
-            // For now, we rely on the app setting offline status on logout/beforeunload.
-            // A more robust solution would use Cloud Functions triggered by RTDB.
         }
     });
 
     const handleBeforeUnload = () => {
-        set(userStatusDatabaseRef, isOfflineForDatabase);
-        updateDoc(userStatusFirestoreRef, isOfflineForFirestore);
+        if (user) {
+            // Try to set offline status immediately
+            set(ref(db, '/status/' + user.uid), isOfflineForDatabase);
+            updateDoc(doc(firestore, '/users/' + user.uid), isOfflineForFirestore);
+        }
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
@@ -83,6 +92,11 @@ export default function Home() {
     return () => {
         unsubscribe();
         window.removeEventListener('beforeunload', handleBeforeUnload);
+         // If the user is logging out, we can try to set them offline one last time
+        if (user) {
+            set(userStatusDatabaseRef, isOfflineForDatabase);
+            updateDoc(userStatusFirestoreRef, isOfflineForFirestore);
+        }
     };
 
   }, [user, firestore]);
