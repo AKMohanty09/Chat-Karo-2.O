@@ -4,11 +4,12 @@
 import { ChatList } from '@/components/chat/ChatList';
 import { NewChatSheet } from '@/components/chat/NewChatSheet';
 import { useAuth, useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, doc, updateDoc } from 'firebase/firestore';
 import { LogOut, MessageSquarePlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { Conversation, UserProfile } from '@/lib/types';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { getDatabase, ref, set, onDisconnect, serverTimestamp } from "firebase/database";
 
 export default function Home() {
   const auth = useAuth();
@@ -16,13 +17,62 @@ export default function Home() {
   const firestore = useFirestore();
   const router = useRouter();
 
+  // Presence Management
+  useEffect(() => {
+    if (!user || !firestore) return;
+
+    const db = getDatabase();
+    const userStatusDatabaseRef = ref(db, '/status/' + user.uid);
+    const userStatusFirestoreRef = doc(firestore, '/users/' + user.uid);
+
+    const isOfflineForDatabase = {
+      status: 'offline',
+      lastChanged: serverTimestamp(),
+    };
+
+    const isOnlineForDatabase = {
+      status: 'online',
+      lastChanged: serverTimestamp(),
+    };
+    
+    const isOfflineForFirestore = {
+        'presence.status': 'offline',
+        'presence.lastChanged': serverTimestamp(),
+    };
+    
+    const isOnlineForFirestore = {
+        'presence.status': 'online',
+        'presence.lastChanged': serverTimestamp(),
+    };
+
+    const connectedRef = ref(db, '.info/connected');
+    onValue(connectedRef, (snap) => {
+        if (snap.val() === true) {
+            set(userStatusDatabaseRef, isOnlineForDatabase);
+            updateDoc(userStatusFirestoreRef, isOnlineForFirestore);
+
+            onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).then(() => {
+                onDisconnect(userStatusFirestoreRef).update(isOfflineForFirestore);
+            });
+        }
+    });
+
+  }, [user, firestore]);
+
   const handleLogout = async () => {
+    if (user) {
+        const db = getDatabase();
+        const userStatusDatabaseRef = ref(db, '/status/' + user.uid);
+        await set(userStatusDatabaseRef, { status: 'offline', lastChanged: serverTimestamp() });
+        const userStatusFirestoreRef = doc(firestore, '/users/' + user.uid);
+        await updateDoc(userStatusFirestoreRef, { 'presence.status': 'offline', 'presence.lastChanged': serverTimestamp() });
+    }
     await auth.signOut();
     router.push('/login');
   };
 
   const conversationsQuery = useMemo(() => {
-    if (!user) return null;
+    if (!user || !firestore) return null;
     return query(collection(firestore, 'conversations'), where('participants', 'array-contains', user.uid));
   }, [firestore, user]);
 
@@ -45,7 +95,7 @@ export default function Home() {
         </div>
       </header>
       <main className="flex-1 overflow-y-auto">
-        <ChatList conversations={conversations || []} allUsers={users || []} loading={conversationsLoading} />
+        <ChatList conversations={conversations || []} allUsers={users || []} loading={conversationsLoading || usersLoading} />
       </main>
       <footer className="p-4">
         <NewChatSheet users={users || []} />

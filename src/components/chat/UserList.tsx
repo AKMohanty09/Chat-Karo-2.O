@@ -28,18 +28,16 @@ export function UserList({ users }: UserListProps) {
         const conversationsRef = collection(firestore, 'conversations');
         // Check if a conversation already exists between these two users
         const q = query(conversationsRef, 
-            where('participants', 'array-contains', loggedInUser.uid)
+            where('participants', 'in', [[loggedInUser.uid, targetUser.uid], [targetUser.uid, loggedInUser.uid]])
         );
 
         try {
             const querySnapshot = await getDocs(q);
             let existingConvId: string | null = null;
             
-            querySnapshot.forEach(doc => {
-                if (doc.data().participants.includes(targetUser.uid)) {
-                    existingConvId = doc.id;
-                }
-            });
+            if (!querySnapshot.empty) {
+                existingConvId = querySnapshot.docs[0].id;
+            }
 
             if (existingConvId) {
                 router.push(`/conversations/${existingConvId}`);
@@ -50,7 +48,12 @@ export function UserList({ users }: UserListProps) {
                     lastMessage: {
                         text: 'Conversation started',
                         timestamp: serverTimestamp(),
+                        senderId: loggedInUser.uid,
                     },
+                    unreadCounts: {
+                        [loggedInUser.uid]: 0,
+                        [targetUser.uid]: 0,
+                    }
                 });
                 router.push(`/conversations/${newConv.id}`);
             }

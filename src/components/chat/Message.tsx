@@ -19,6 +19,7 @@ type MessageProps = {
     message: MessageType;
     isOwnMessage: boolean;
     onDelete: (messageId: string) => void;
+    onReply: (message: MessageType) => void;
 };
 
 function ReadReceipt({ status }: { status: MessageType['status'] }) {
@@ -31,10 +32,10 @@ function ReadReceipt({ status }: { status: MessageType['status'] }) {
     return <Check className="h-4 w-4" />;
 }
 
-function ReplyCard({ message }: { message: NonNullable<MessageType['replyTo']> }) {
+function ReplyCard({ message, senderName }: { message: NonNullable<MessageType['replyTo']>, senderName: string }) {
     return (
         <div className="mb-2 rounded-md border-l-2 border-primary bg-primary/10 p-2 text-sm">
-            <p className="font-semibold">{message.senderId === 'user-0' ? "You" : "Them"}</p>
+            <p className="font-semibold">{senderName}</p>
             {message.type === 'image' && <p className="text-muted-foreground">📷 Photo</p>}
             {message.type === 'voice' && <p className="text-muted-foreground">🎤 Voice Message</p>}
             {message.type === 'text' && <p className="text-muted-foreground truncate">{message.text}</p>}
@@ -63,9 +64,10 @@ function VoiceContent() {
     );
 }
 
-export function Message({ message, isOwnMessage, onDelete }: MessageProps) {
+export function Message({ message, isOwnMessage, onDelete, onReply }: MessageProps) {
     const firestore = useFirestore();
     const { data: sender } = useDoc<UserProfile>(doc(firestore, 'users', message.senderId));
+    const { data: replySender } = useDoc<UserProfile>(message.replyTo?.senderId ? doc(firestore, 'users', message.replyTo.senderId) : null);
 
     const messageContainerClasses = cn(
         "group relative flex items-start gap-3",
@@ -89,20 +91,14 @@ export function Message({ message, isOwnMessage, onDelete }: MessageProps) {
         switch (message.type) {
             case 'image':
                 return message.imageUrl ? <ImageContent imageUrl={message.imageUrl} imageHint={message.imageHint} /> : null;
-            case 'reply':
-                if (message.replyTo?.type === 'image' && message.replyTo.imageUrl) {
-                    return <ImageContent imageUrl={message.replyTo.imageUrl!} imageHint={message.replyTo.imageHint} />;
-                }
-                 if (message.type === 'reply') {
-                    return <p>{message.text}</p>
-                }
-                return null;
             case 'voice':
                 return <VoiceContent />;
-            default:
+            default: // Handles 'text' and 'reply'
                 return <p className="break-words">{message.text}</p>;
         }
     }
+    
+    const replySenderName = message.replyTo?.senderId === sender?.uid ? "You" : replySender?.name || '...';
 
     return (
         <div className={messageContainerClasses}>
@@ -115,7 +111,7 @@ export function Message({ message, isOwnMessage, onDelete }: MessageProps) {
             )}
 
             <div className={messageBubbleClasses}>
-                {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} />}
+                {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} senderName={replySenderName} />}
 
                 {renderMessageContent()}
                 
@@ -133,7 +129,7 @@ export function Message({ message, isOwnMessage, onDelete }: MessageProps) {
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => onReply(message)}>
                             <Reply className="mr-2 h-4 w-4" />
                             <span>Reply</span>
                         </DropdownMenuItem>

@@ -4,19 +4,23 @@
 import { useState, useRef } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Paperclip, Mic, Send, Smile } from "lucide-react";
+import { Paperclip, Mic, Send, Smile, X } from "lucide-react";
+import type { Message } from "@/lib/types";
 
 type MessageInputProps = {
-    onSendMessage: (text: string) => void;
+    onSendMessage: (text: string, replyTo?: Message) => void;
+    onInputChange: (text: string) => void;
+    replyTo?: Message;
+    onCancelReply: () => void;
 }
 
-export function MessageInput({ onSendMessage }: MessageInputProps) {
+export function MessageInput({ onSendMessage, onInputChange, replyTo, onCancelReply }: MessageInputProps) {
     const [text, setText] = useState("");
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
-        onSendMessage(text);
+        onSendMessage(text, replyTo);
         setText("");
     };
     
@@ -24,8 +28,24 @@ export function MessageInput({ onSendMessage }: MessageInputProps) {
         fileInputRef.current?.click();
     };
 
+    const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setText(e.target.value);
+        onInputChange(e.target.value);
+    }
+
     return (
         <footer className="border-t bg-card p-2 md:p-4">
+            {replyTo && (
+                <div className="mb-2 flex items-center justify-between rounded-md bg-muted p-2">
+                    <div className="text-sm">
+                        <p className="font-semibold">Replying to {replyTo.senderId === 'user-0' ? 'yourself' : 'them'}</p>
+                        <p className="truncate text-muted-foreground">{replyTo.text}</p>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={onCancelReply}>
+                        <X className="h-4 w-4" />
+                    </Button>
+                </div>
+            )}
             <form onSubmit={handleSend} className="flex w-full items-center space-x-2">
                 <Button type="button" variant="ghost" size="icon" onClick={handleAttachmentClick}>
                     <Paperclip className="h-5 w-5" />
@@ -38,8 +58,9 @@ export function MessageInput({ onSendMessage }: MessageInputProps) {
                         type="text"
                         placeholder="Type a message..."
                         value={text}
-                        onChange={(e) => setText(e.target.value)}
+                        onChange={handleTextChange}
                         className="rounded-full py-5 pr-12"
+                        autoFocus={!!replyTo}
                     />
                     <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2">
                         <Smile className="h-5 w-5 text-muted-foreground" />

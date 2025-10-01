@@ -9,6 +9,7 @@ import { notFound } from "next/navigation";
 import type { Conversation } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMemo } from "react";
+import { onValue } from "firebase/database";
 
 export default function ConversationPage({ params }: { params: { id: string } }) {
     const { user: loggedInUser, loading: userLoading } = useUser();

@@ -6,6 +6,10 @@ export interface UserProfile {
   name: string;
   email: string;
   avatarFallback: string;
+  presence?: {
+    status: 'online' | 'offline';
+    lastChanged: any;
+  }
 }
 
 export interface Message {
@@ -27,5 +31,9 @@ export interface Conversation {
   lastMessage?: {
     text: string;
     timestamp: Timestamp | any;
+    senderId: string;
   };
+  unreadCounts?: {
+    [userId: string]: number;
+  }
 }
