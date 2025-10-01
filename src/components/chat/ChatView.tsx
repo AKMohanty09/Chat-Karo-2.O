@@ -244,7 +244,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 {messagesLoading && <p className="text-center text-muted-foreground">Loading messages...</p>}
                 {messages?.map((msg, index) => {
                     const prevMessage = messages[index - 1];
-                    const showAvatar = !prevMessage || prevMessage.senderId !== msg.senderId;
+                    const showAvatar = msg.senderId !== loggedInUserId && (!prevMessage || prevMessage.senderId !== msg.senderId);
                     return (
                         <Message 
                             key={msg.id} 

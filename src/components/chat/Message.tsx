@@ -72,8 +72,7 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
 
     const messageContainerClasses = cn(
         "group relative flex items-start gap-3",
-        !showAvatar && !isOwnMessage && "pl-11", // Add padding to align non-avatar messages
-        isOwnMessage && "justify-end"
+        isOwnMessage ? "justify-end" : showAvatar ? "items-start" : "pl-11"
     );
 
     const messageBubbleClasses = cn(
