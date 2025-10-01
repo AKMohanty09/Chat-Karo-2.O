@@ -1,0 +1,137 @@
+"use client";
+
+import type { Message as MessageType } from "@/lib/data";
+import { cn } from "@/lib/utils";
+import { Avatar, AvatarFallback } from "../ui/avatar";
+import { Button } from "../ui/button";
+import { Card } from "../ui/card";
+import { Check, CheckCheck, MoreHorizontal, Play, Reply, Trash2, Pause } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import Image from "next/image";
+import { useState } from "react";
+import { Progress } from "../ui/progress";
+
+type MessageProps = {
+    message: MessageType;
+    isOwnMessage: boolean;
+    onDelete: (messageId: string) => void;
+};
+
+function ReadReceipt({ status }: { status: MessageType['status'] }) {
+    if (status === 'read') {
+        return <CheckCheck className="h-4 w-4 text-primary" />;
+    }
+    if (status === 'delivered') {
+        return <CheckCheck className="h-4 w-4" />;
+    }
+    return <Check className="h-4 w-4" />;
+}
+
+function ReplyCard({ message }: { message: NonNullable<MessageType['replyTo']> }) {
+    return (
+        <div className="mb-2 rounded-md border-l-2 border-primary bg-primary/10 p-2 text-sm">
+            <p className="font-semibold">{message.senderId === 'user-0' ? "You" : "Them"}</p>
+            {message.type === 'image' && <p className="text-muted-foreground">📷 Photo</p>}
+            {message.type === 'voice' && <p className="text-muted-foreground">🎤 Voice Message</p>}
+            {message.type === 'text' && <p className="text-muted-foreground truncate">{message.text}</p>}
+        </div>
+    )
+}
+
+function ImageContent({ imageUrl, imageHint }: { imageUrl: string, imageHint?: string }) {
+    return (
+         <div className="relative aspect-video w-64 max-w-full cursor-pointer overflow-hidden rounded-md">
+            <Image src={imageUrl} alt="Shared image" layout="fill" objectFit="cover" data-ai-hint={imageHint || 'photo'} />
+        </div>
+    )
+}
+
+function VoiceContent() {
+    const [isPlaying, setIsPlaying] = useState(false);
+    return (
+        <div className="flex items-center gap-3 w-56">
+            <Button size="icon" variant="ghost" className="shrink-0 rounded-full h-10 w-10" onClick={() => setIsPlaying(!isPlaying)}>
+                {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+            </Button>
+            <Progress value={isPlaying ? 40 : 0} className="h-1.5" />
+            <span className="text-xs text-muted-foreground">0:12</span>
+        </div>
+    );
+}
+
+export function Message({ message, isOwnMessage, onDelete }: MessageProps) {
+    const messageContainerClasses = cn(
+        "group relative flex items-start gap-3",
+        isOwnMessage && "justify-end"
+    );
+
+    const messageBubbleClasses = cn(
+        "max-w-xs rounded-lg p-3 md:max-w-md",
+        isOwnMessage
+            ? "rounded-br-none bg-primary text-primary-foreground"
+            : "rounded-bl-none bg-card shadow-sm"
+    );
+
+    const renderMessageContent = () => {
+        switch (message.type) {
+            case 'image':
+            case 'reply':
+                if (message.replyTo?.type === 'image') {
+                    return <ImageContent imageUrl={message.replyTo.imageUrl!} imageHint={message.replyTo.imageHint} />;
+                }
+                 if (message.type === 'reply') {
+                    return <p>{message.text}</p>
+                }
+                return null;
+            case 'voice':
+                return <VoiceContent />;
+            default:
+                return <p className="break-words">{message.text}</p>;
+        }
+    }
+
+    return (
+        <div className={messageContainerClasses}>
+            {!isOwnMessage && (
+                <Avatar className="h-8 w-8">
+                    <AvatarFallback className="text-sm bg-primary/20 text-primary font-semibold">
+                        {message.senderId.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                </Avatar>
+            )}
+
+            <div className={messageBubbleClasses}>
+                {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} />}
+
+                {renderMessageContent()}
+                
+                <div className="mt-1 flex items-center justify-end gap-2 text-xs">
+                    <span className={cn(isOwnMessage ? "text-primary-foreground/70" : "text-muted-foreground")}>{message.timestamp}</span>
+                    {isOwnMessage && <ReadReceipt status={message.status} />}
+                </div>
+            </div>
+
+            <div className={cn("absolute top-0 opacity-0 transition-opacity group-hover:opacity-100", isOwnMessage ? "left-0 -translate-x-full pr-2" : "right-0 translate-x-full pl-2")}>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-7 w-7">
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem>
+                            <Reply className="mr-2 h-4 w-4" />
+                            <span>Reply</span>
+                        </DropdownMenuItem>
+                        {isOwnMessage && (
+                            <DropdownMenuItem onClick={() => onDelete(message.id)} className="text-destructive focus:text-destructive">
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                <span>Delete</span>
+                            </DropdownMenuItem>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        </div>
+    );
+}

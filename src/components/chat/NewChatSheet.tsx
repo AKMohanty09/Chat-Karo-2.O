@@ -1,0 +1,32 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { MessageSquarePlus } from "lucide-react";
+import type { User } from "@/lib/data";
+import { UserList } from "./UserList";
+
+type NewChatSheetProps = {
+    users: User[];
+}
+
+export function NewChatSheet({ users }: NewChatSheetProps) {
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button className="w-full" size="lg">
+          <MessageSquarePlus className="mr-2 h-5 w-5" />
+          New Conversation
+        </Button>
+      </SheetTrigger>
+      <SheetContent className="flex flex-col">
+        <SheetHeader>
+          <SheetTitle>Start a new chat</SheetTitle>
+        </SheetHeader>
+        <div className="flex-1 overflow-y-auto">
+            <UserList users={users} />
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
