@@ -8,7 +8,7 @@ export interface UserProfile {
   avatarFallback: string;
   presence?: {
     status: 'online' | 'offline';
-    lastChanged: any;
+    lastChanged: Timestamp | any;
   }
 }
 

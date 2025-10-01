@@ -38,13 +38,17 @@ export default function Home() {
     };
     
     const isOfflineForFirestore = {
-        'presence.status': 'offline',
-        'presence.lastChanged': serverTimestamp(),
+        'presence': {
+            'status': 'offline',
+            'lastChanged': serverTimestamp(),
+        }
     };
     
     const isOnlineForFirestore = {
-        'presence.status': 'online',
-        'presence.lastChanged': serverTimestamp(),
+        'presence': {
+            'status': 'online',
+            'lastChanged': serverTimestamp(),
+        }
     };
 
     const connectedRef = ref(db, '.info/connected');

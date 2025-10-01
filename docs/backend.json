@@ -22,6 +22,19 @@
         "avatarFallback": {
             "type": "string",
             "description": "A fallback character for the user's avatar, usually the first letter of their name."
+        },
+        "presence": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": ["online", "offline"]
+            },
+            "lastChanged": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
         }
       },
       "required": ["uid", "name", "email", "avatarFallback"]
