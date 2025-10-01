@@ -1,11 +1,10 @@
-// This file is intentionally left blank.
-// The firebase config will be populated by a separate process.
-// Am I dreaming?
+// This file is populated with your project's Firebase configuration.
+
 export const firebaseConfig = {
-    apiKey: "AIza-Sy-FAKE-API-KEY-FOR-LOCAL-DEV",
-    authDomain: "your-project-id.firebaseapp.com",
-    projectId: "your-project-id",
-    storageBucket: "your-project-id.appspot.com",
-    messagingSenderId: "1234567890",
-    appId: "1:1234567890:web:abcdef1234567890"
+  projectId: "studio-7825204347-43fc8",
+  appId: "1:1040209081463:web:4e493eb814ae193dc8c272",
+  storageBucket: "studio-7825204347-43fc8.appspot.com",
+  apiKey: "AIzaSyCvrdD7Fm1s97hJra1K5rDoJpWmPii1F94",
+  authDomain: "studio-7825204347-43fc8.firebaseapp.com",
+  messagingSenderId: "1040209081463",
 };
