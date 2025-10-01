@@ -1,0 +1,32 @@
+
+{
+  "rules": {
+    "status": {
+      "$uid": {
+        // A user can only write to their own status node
+        ".write": "auth != null && auth.uid === $uid",
+        // Any authenticated user can read anyone's status
+        ".read": "auth != null"
+      }
+    },
+    "typing": {
+      "$conversationId": {
+        // Only participants of the conversation can read typing indicators
+        ".read": "auth != null && root.child('conversations').child($conversationId).child('participants').child(auth.uid).exists()",
+        "$uid": {
+          // A user can only write to their own typing indicator node
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    // This is a temporary rule to allow ChatView to check for conversation participants.
+    // In a production app, you might use a different data structure or custom claims.
+    "conversations": {
+      "$conversationId": {
+        "participants": {
+          ".read": "auth != null"
+        }
+      }
+    }
+  }
+}
