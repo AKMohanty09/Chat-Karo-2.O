@@ -1,111 +1,144 @@
 /**
  * @file Firestore Security Rules
  * @description This ruleset enforces a user-ownership model for user profiles
- * and a shared access model for conversations and messages.
+ * and a shared access model for conversations.
  *
  * Data Structure:
- * - /users/{userId}: Stores public profile information for each user, accessible only by the owner.
- * - /conversations/{conversationId}: Stores conversation metadata, accessible to participants.
- * - /conversations/{conversationId}/messages/{messageId}: Stores messages for a conversation, accessible to conversation participants.
+ * - /users/{userId}: Stores public profile information for each user.  Only the
+ *   authenticated user can read or write their own profile.
+ * - /conversations/{conversationId}: Stores conversation metadata. Access is
+ *   granted to participants of the conversation.
+ * - /conversations/{conversationId}/messages/{messageId}: Stores messages for a
+ *   given conversation. Access is granted to participants of the conversation.
  *
  * Key Security Decisions:
- * - Users can only read and write their own profile data.
- * - Conversations and messages are accessible only to participants of the conversation.
- * - Listing all users is disallowed for privacy reasons.
+ * - User profiles are strictly private; users can only access their own profiles.
+ * - Conversations and messages are accessible to participants only.
+ * - No user listing is allowed.
  *
  * Denormalization for Authorization:
- * - Conversations store a list of `participantIds` to efficiently authorize access to the conversation and its messages.
+ * - Conversations include a `participants` array to quickly determine user access.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secure user profiles. Users can only read/write their own profile.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) User 'user_abc' can create their profile if request.auth.uid == userId.
-     * @allow (get) User 'user_abc' can read their profile if request.auth.uid == userId.
-     * @allow (update) User 'user_abc' can update their profile if request.auth.uid == userId and the document exists.
-     * @allow (delete) User 'user_abc' can delete their profile if request.auth.uid == userId and the document exists.
-     * @deny (create) User 'user_xyz' cannot create profile 'user_abc'.
-     * @deny (get) User 'user_xyz' cannot read profile 'user_abc'.
-     * @deny (update) User 'user_xyz' cannot update profile 'user_abc'.
-     * @deny (delete) User 'user_xyz' cannot delete profile 'user_abc'.
+     * @allow (get) User 'user_abc' can read their own profile.
+     *   Request: auth.uid = 'user_abc'
+     * @allow (create) User 'user_abc' can create their own profile.
+     *   Request: auth.uid = 'user_abc', request.resource.data.uid = 'user_abc'
+     * @allow (update) User 'user_abc' can update their own profile.
+     *   Request: auth.uid = 'user_abc'
+     * @allow (delete) User 'user_abc' can delete their own profile.
+     *   Request: auth.uid = 'user_abc'
+     * @deny (get) User 'user_xyz' cannot read user 'user_abc's profile.
+     *   Request: auth.uid = 'user_xyz'
+     * @deny (create) User 'user_xyz' cannot create a profile with ID 'user_abc'.
+     *   Request: auth.uid = 'user_xyz', request.resource.data.uid = 'user_abc'
+     * @deny (update) User 'user_xyz' cannot update user 'user_abc's profile.
+     *   Request: auth.uid = 'user_xyz'
+     * @deny (delete) User 'user_xyz' cannot delete user 'user_abc's profile.
+     *   Request: auth.uid = 'user_xyz'
      * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      // Verify the user is signed in
-      allow get: if isSignedIn() && isOwner(userId);
+      // Helper function to check if the current user is the owner of the document.
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Helper function to check if the current user is the owner of the document and if resource exists.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
-      allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+
+      allow create: if isOwner(userId) && request.resource.data.uid == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.uid == resource.data.uid;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Secure conversations. Only participants can read/write.
+     * @description Controls access to conversation documents.
      * @path /conversations/{conversationId}
-     * @allow (get) User 'user_abc' can read conversation 'conversation_123' if they are a participant.
-     * @allow (create) User 'user_abc' can create conversation 'conversation_123' if they are a participant.
-     * @allow (update) User 'user_abc' can update conversation 'conversation_123' if they are a participant and the document exists.
-     * @allow (delete) User 'user_abc' can delete conversation 'conversation_123' if they are a participant and the document exists.
-     * @deny (get) User 'user_xyz' cannot read conversation 'conversation_123' if they are not a participant.
-     * @deny (create) User 'user_xyz' cannot create conversation 'conversation_123' if they are not a participant.
-     * @deny (update) User 'user_xyz' cannot update conversation 'conversation_123' if they are not a participant.
-     * @deny (delete) User 'user_xyz' cannot delete conversation 'conversation_123' if they are not a participant.
-     * @principle Enforces shared access for conversations.
+     * @allow (get) User 'user_abc' can read the conversation if they are a participant.
+     *   Request: auth.uid = 'user_abc', resource.data.participants includes 'user_abc'
+     * @allow (create) User 'user_abc' can create a conversation if they are a participant.
+     *   Request: auth.uid = 'user_abc', request.resource.data.participants includes 'user_abc'
+     * @allow (update) User 'user_abc' can update the conversation if they are a participant.
+     *   Request: auth.uid = 'user_abc', resource.data.participants includes 'user_abc'
+     * @allow (delete) User 'user_abc' can delete the conversation if they are a participant.
+     *   Request: auth.uid = 'user_abc', resource.data.participants includes 'user_abc'
+     * @deny (get) User 'user_xyz' cannot read the conversation if they are not a participant.
+     *   Request: auth.uid = 'user_xyz', resource.data.participants does not include 'user_xyz'
+     * @deny (create) User 'user_xyz' cannot create a conversation if they are not a participant.
+     *   Request: auth.uid = 'user_xyz', request.resource.data.participants does not include 'user_xyz'
+     * @deny (update) User 'user_xyz' cannot update the conversation if they are not a participant.
+     *   Request: auth.uid = 'user_xyz', resource.data.participants does not include 'user_xyz'
+     * @deny (delete) User 'user_xyz' cannot delete the conversation if they are not a participant.
+     *   Request: auth.uid = 'user_xyz', resource.data.participants does not include 'user_xyz'
+     * @principle Enforces shared access based on conversation participants.
      */
     match /conversations/{conversationId} {
-      allow get: if isSignedIn() && isParticipant(resource.data.participants);
+      // Helper function to check if the user is a participant in the conversation.
+      function isParticipant() {
+        return request.auth.uid in resource.data.participants;
+      }
+
+      // Helper function to check if the user is a participant in the conversation and if resource exists.
+      function isExistingParticipant() {
+        return request.auth.uid in resource.data.participants && resource != null;
+      }
+
+      allow get: if isParticipant();
       allow list: if false;
-      allow create: if isSignedIn() && isParticipant(request.resource.data.participants);
-      allow update: if isSignedIn() && isParticipant(resource.data.participants) && resource != null;
-      allow delete: if isSignedIn() && isParticipant(resource.data.participants) && resource != null;
+      allow create: if request.auth.uid in request.resource.data.participants;
+      allow update: if isExistingParticipant();
+      allow delete: if isExistingParticipant();
 
       /**
-       * @description Secure messages within conversations. Only participants can read/write.
+       * @description Controls access to messages within a conversation.
        * @path /conversations/{conversationId}/messages/{messageId}
-       * @allow (get) User 'user_abc' can read message 'message_456' in conversation 'conversation_123' if they are a participant.
-       * @allow (create) User 'user_abc' can create message 'message_456' in conversation 'conversation_123' if they are a participant.
-       * @allow (update) User 'user_abc' can update message 'message_456' in conversation 'conversation_123' if they are a participant and the document exists.
-       * @allow (delete) User 'user_abc' can delete message 'message_456' in conversation 'conversation_123' if they are a participant and the document exists.
-       * @deny (get) User 'user_xyz' cannot read message 'message_456' in conversation 'conversation_123' if they are not a participant.
-       * @deny (create) User 'user_xyz' cannot create message 'message_456' in conversation 'conversation_123' if they are not a participant.
-       * @deny (update) User 'user_xyz' cannot update message 'message_456' in conversation 'conversation_123' if they are not a participant.
-       * @deny (delete) User 'user_xyz' cannot delete message 'message_456' in conversation 'conversation_123' if they are not a participant.
-       * @principle Enforces shared access for messages within conversations.
+       * @allow (get) User 'user_abc' can read the message if they are a participant in the conversation.
+       *   Request: auth.uid = 'user_abc', get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants includes 'user_abc'
+       * @allow (create) User 'user_abc' can create a message if they are a participant in the conversation.
+       *   Request: auth.uid = 'user_abc', get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants includes 'user_abc'
+       * @allow (update) User 'user_abc' can update the message if they are a participant in the conversation.
+       *   Request: auth.uid = 'user_abc', get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants includes 'user_abc'
+       * @allow (delete) User 'user_abc' can delete the message if they are a participant in the conversation.
+       *   Request: auth.uid = 'user_abc', get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants includes 'user_abc'
+       * @deny (get) User 'user_xyz' cannot read the message if they are not a participant in the conversation.
+       *   Request: auth.uid = 'user_xyz', get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants does not include 'user_xyz'
+       * @deny (create) User 'user_xyz' cannot create a message if they are not a participant in the conversation.
+       *   Request: auth.uid = 'user_xyz', get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants does not include 'user_xyz'
+       * @deny (update) User 'user_xyz' cannot update the message if they are not a participant in the conversation.
+       *   Request: auth.uid = 'user_xyz', get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants does not include 'user_xyz'
+       * @deny (delete) User 'user_xyz' cannot delete the message if they are not a participant in the conversation.
+       *   Request: auth.uid = 'user_xyz', get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants does not include 'user_xyz'
+       * @principle Enforces shared access to messages based on conversation membership.
        */
       match /messages/{messageId} {
-        allow get: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants);
-        allow list: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants);
-        allow create: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants);
-        allow update: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants) && resource != null;
-        allow delete: if isSignedIn() && isParticipant(get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants) && resource != null;
+        // Helper function to check if the user is a participant in the parent conversation.
+        function isConversationParticipant() {
+          return request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+        }
+
+        // Helper function to check if the user is a participant in the parent conversation and if resource exists.
+        function isExistingConversationParticipant() {
+          return request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants && resource != null;
+        }
+
+        allow get: if isConversationParticipant();
+        allow list: if isConversationParticipant();
+        allow create: if isConversationParticipant();
+        allow update: if isExistingConversationParticipant();
+        allow delete: if isExistingConversationParticipant();
       }
-    }
-
-    //----------------------------------------------------------------------------------------------
-    // Helper functions
-    //----------------------------------------------------------------------------------------------
-
-    // Returns true if the user is signed in.
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    // Returns true if the user is the owner of the resource.
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    // Returns true if the user is the owner of the resource and the resource exists.
-    function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-    }
-
-    // Returns true if the user is a participant in the conversation.
-    function isParticipant(participants) {
-      return participants.hasAny([request.auth.uid]);
     }
   }
 }
