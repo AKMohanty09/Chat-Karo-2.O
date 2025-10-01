@@ -24,14 +24,40 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { formatDistanceToNow, fromUnixTime } from "date-fns";
+import { useEffect, useState } from "react";
 
 type ChatHeaderProps = {
     user?: UserProfile | null;
     onClearChat: () => void;
 }
 
+const formatLastSeen = (timestamp: any) => {
+    if (!timestamp) return 'Offline';
+    const date = fromUnixTime(timestamp.seconds);
+    return `Last seen ${formatDistanceToNow(date, { addSuffix: true })}`;
+};
+
 export function ChatHeader({ user, onClearChat }: ChatHeaderProps) {
-    const statusText = user?.presence?.status === 'online' ? 'Online' : 'Offline';
+    const [statusText, setStatusText] = useState(user?.presence?.status === 'online' ? 'Online' : formatLastSeen(user?.presence?.lastChanged));
+
+    useEffect(() => {
+        const updateStatus = () => {
+            if (user?.presence?.status === 'online') {
+                setStatusText('Online');
+            } else {
+                setStatusText(formatLastSeen(user?.presence?.lastChanged));
+            }
+        };
+
+        updateStatus();
+
+        // Update last seen every minute
+        const intervalId = setInterval(updateStatus, 60000);
+
+        return () => clearInterval(intervalId);
+    }, [user?.presence]);
+    
     const statusColor = user?.presence?.status === 'online' ? 'text-primary' : 'text-muted-foreground';
 
     return (
