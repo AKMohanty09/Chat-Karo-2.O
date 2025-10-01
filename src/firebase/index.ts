@@ -1,24 +1,20 @@
-
-'use client';
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 import { firebaseConfig } from './config';
 
-export function initializeFirebase(): {
-  firebaseApp: FirebaseApp;
-  auth: Auth;
-  firestore: Firestore;
-} {
+// This function is now simplified and no longer exported,
+// as initialization is handled within the providers.
+function getFirebaseServices() {
   const apps = getApps();
   const firebaseApp =
     apps.length > 0 ? apps[0] : initializeApp(firebaseConfig);
   const auth = getAuth(firebaseApp);
   const firestore = getFirestore(firebaseApp);
-
   return { firebaseApp, auth, firestore };
 }
 
+// Re-exporting everything needed for the rest of the app
 export {
   FirebaseProvider,
   FirebaseClientProvider,
@@ -31,3 +27,6 @@ export {
 export { useUser } from './auth/use-user';
 export { useCollection } from './firestore/use-collection';
 export { useDoc } from './firestore/use-doc';
+
+// The main export for initialization in the client provider
+export const initializeFirebase = getFirebaseServices;
