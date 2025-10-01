@@ -32,9 +32,18 @@ type ChatHeaderProps = {
     onClearChat: () => void;
 }
 
+const TypingIndicator = () => (
+    <div className="bouncing-loader">
+        <div></div>
+        <div></div>
+        <div></div>
+    </div>
+);
+
+
 export function ChatHeader({ user, isTyping, onClearChat }: ChatHeaderProps) {
-    const statusText = isTyping ? "typing..." : user?.presence?.status === 'online' ? 'online' : 'offline';
-    const statusColor = isTyping || user?.presence?.status === 'online' ? 'text-primary' : 'text-muted-foreground';
+    const statusText = user?.presence?.status === 'online' ? 'online' : 'offline';
+    const statusColor = user?.presence?.status === 'online' ? 'text-primary' : 'text-muted-foreground';
 
     return (
         <header className="flex items-center justify-between border-b bg-card p-2 md:p-3 shadow-sm">
@@ -52,13 +61,15 @@ export function ChatHeader({ user, isTyping, onClearChat }: ChatHeaderProps) {
                                     {user.avatarFallback}
                                 </AvatarFallback>
                             </Avatar>
-                             {user.presence?.status === 'online' && (
+                             {user.presence?.status === 'online' && !isTyping && (
                                 <div className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-card" />
                             )}
                         </div>
                         <div>
                             <p className="font-semibold">{user.name}</p>
-                            <p className={cn("text-xs transition-colors", statusColor)}>{statusText}</p>
+                            <div className="h-4">
+                               {isTyping ? <TypingIndicator /> : <p className={cn("text-xs transition-colors", statusColor)}>{statusText}</p>}
+                            </div>
                         </div>
                     </>
                 ) : (
