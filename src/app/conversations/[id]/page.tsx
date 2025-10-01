@@ -1,25 +1,69 @@
+
+'use client';
+
 import { ChatView } from "@/components/chat/ChatView";
-import { conversations, loggedInUserId } from "@/lib/data";
-import type { Conversation, User } from "@/lib/data";
+import { useDoc, useUser } from "@/firebase";
+import { doc } from "firebase/firestore";
+import { useFirestore } from "@/firebase";
 import { notFound } from "next/navigation";
+import type { Conversation } from "@/lib/types";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ConversationPage({ params }: { params: { id: string } }) {
-    const conversation = conversations.find(c => c.id === params.id);
+    const { user: loggedInUser, loading: userLoading } = useUser();
+    const firestore = useFirestore();
 
+    const conversationRef = doc(firestore, 'conversations', params.id);
+    const { data: conversation, loading: conversationLoading } = useDoc<Conversation>(conversationRef);
+    
+    if (userLoading || conversationLoading) {
+        return (
+            <div className="flex h-screen flex-col">
+                 <header className="flex items-center justify-between border-b bg-card p-2 md:p-3 shadow-sm">
+                    <div className="flex items-center gap-3">
+                        <Skeleton className="h-10 w-10 rounded-full" />
+                        <div className="space-y-2">
+                            <Skeleton className="h-4 w-24" />
+                            <Skeleton className="h-3 w-16" />
+                        </div>
+                    </div>
+                </header>
+                <main className="flex-1 overflow-y-auto p-4 space-y-4">
+                    <div className="flex items-start gap-3">
+                        <Skeleton className="h-8 w-8 rounded-full" />
+                        <Skeleton className="h-12 w-48 rounded-lg" />
+                    </div>
+                    <div className="flex items-start gap-3 justify-end">
+                        <Skeleton className="h-16 w-64 rounded-lg" />
+                    </div>
+                     <div className="flex items-start gap-3">
+                        <Skeleton className="h-8 w-8 rounded-full" />
+                        <Skeleton className="h-12 w-32 rounded-lg" />
+                    </div>
+                </main>
+                 <footer className="border-t bg-card p-2 md:p-4">
+                    <Skeleton className="h-10 w-full rounded-full" />
+                </footer>
+            </div>
+        );
+    }
+    
+    if (!loggedInUser) {
+        // Should be handled by AuthGuard, but as a fallback
+        return notFound();
+    }
+    
     if (!conversation) {
-        // A more realistic scenario would be to create a new conversation
-        // For this mockup, we'll just show not found for non-predefined convos
-        if (params.id.startsWith('conv-')) {
-          notFound();
-        }
-        // This is a new chat, create a dummy conversation
-        const newConversation: Conversation = {
-            id: params.id,
-            participants: [],
-            messages: []
-        }
-        return <ChatView conversation={newConversation} loggedInUserId={loggedInUserId} />;
+        // This could be a new chat, handle creation logic or show not found
+        // For now, if the ID doesn't point to a doc, it's a page not found
+        return notFound();
+    }
+    
+    if (!conversation.participants.includes(loggedInUser.uid)) {
+        // User is not part of this conversation
+        return notFound();
     }
 
-    return <ChatView conversation={conversation} loggedInUserId={loggedInUserId} />;
+
+    return <ChatView conversation={conversation} loggedInUserId={loggedInUser.uid} />;
 }

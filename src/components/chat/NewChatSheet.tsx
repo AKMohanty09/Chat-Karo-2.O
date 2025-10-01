@@ -1,13 +1,14 @@
+
 "use client";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { MessageSquarePlus } from "lucide-react";
-import type { User } from "@/lib/data";
 import { UserList } from "./UserList";
+import type { UserProfile } from "@/lib/types";
 
 type NewChatSheetProps = {
-    users: User[];
+    users: UserProfile[];
 }
 
 export function NewChatSheet({ users }: NewChatSheetProps) {

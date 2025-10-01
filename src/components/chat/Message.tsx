@@ -1,15 +1,19 @@
+
 "use client";
 
-import type { Message as MessageType } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import { Button } from "../ui/button";
-import { Card } from "../ui/card";
 import { Check, CheckCheck, MoreHorizontal, Play, Reply, Trash2, Pause } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import Image from "next/image";
 import { useState } from "react";
 import { Progress } from "../ui/progress";
+import { fromUnixTime, format } from 'date-fns';
+import type { Message as MessageType, UserProfile } from "@/lib/types";
+import { useDoc } from "@/firebase";
+import { doc } from "firebase/firestore";
+import { useFirestore } from "@/firebase";
 
 type MessageProps = {
     message: MessageType;
@@ -60,6 +64,9 @@ function VoiceContent() {
 }
 
 export function Message({ message, isOwnMessage, onDelete }: MessageProps) {
+    const firestore = useFirestore();
+    const { data: sender } = useDoc<UserProfile>(doc(firestore, 'users', message.senderId));
+
     const messageContainerClasses = cn(
         "group relative flex items-start gap-3",
         isOwnMessage && "justify-end"
@@ -72,11 +79,18 @@ export function Message({ message, isOwnMessage, onDelete }: MessageProps) {
             : "rounded-bl-none bg-card shadow-sm"
     );
 
+    const formatTimestamp = (timestamp: any) => {
+        if (!timestamp) return '';
+        const date = fromUnixTime(timestamp.seconds);
+        return format(date, 'p');
+    }
+
     const renderMessageContent = () => {
         switch (message.type) {
             case 'image':
+                return message.imageUrl ? <ImageContent imageUrl={message.imageUrl} imageHint={message.imageHint} /> : null;
             case 'reply':
-                if (message.replyTo?.type === 'image') {
+                if (message.replyTo?.type === 'image' && message.replyTo.imageUrl) {
                     return <ImageContent imageUrl={message.replyTo.imageUrl!} imageHint={message.replyTo.imageHint} />;
                 }
                  if (message.type === 'reply') {
@@ -92,10 +106,10 @@ export function Message({ message, isOwnMessage, onDelete }: MessageProps) {
 
     return (
         <div className={messageContainerClasses}>
-            {!isOwnMessage && (
+            {!isOwnMessage && sender && (
                 <Avatar className="h-8 w-8">
                     <AvatarFallback className="text-sm bg-primary/20 text-primary font-semibold">
-                        {message.senderId.charAt(0).toUpperCase()}
+                        {sender.avatarFallback}
                     </AvatarFallback>
                 </Avatar>
             )}
@@ -106,7 +120,7 @@ export function Message({ message, isOwnMessage, onDelete }: MessageProps) {
                 {renderMessageContent()}
                 
                 <div className="mt-1 flex items-center justify-end gap-2 text-xs">
-                    <span className={cn(isOwnMessage ? "text-primary-foreground/70" : "text-muted-foreground")}>{message.timestamp}</span>
+                    <span className={cn(isOwnMessage ? "text-primary-foreground/70" : "text-muted-foreground")}>{formatTimestamp(message.timestamp)}</span>
                     {isOwnMessage && <ReadReceipt status={message.status} />}
                 </div>
             </div>

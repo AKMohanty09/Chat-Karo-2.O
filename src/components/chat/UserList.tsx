@@ -1,32 +1,79 @@
+
 "use client";
 
-import type { User } from "@/lib/data";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import { useRouter } from "next/navigation";
-import { loggedInUserId } from "@/lib/data";
+import { useUser, useFirestore } from "@/firebase";
+import { collection, addDoc, query, where, getDocs, serverTimestamp } from "firebase/firestore";
+import type { UserProfile } from "@/lib/types";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 type UserListProps = {
-    users: User[];
+    users: UserProfile[];
 }
 
 export function UserList({ users }: UserListProps) {
     const router = useRouter();
+    const { user: loggedInUser } = useUser();
+    const firestore = useFirestore();
+    const [creatingChat, setCreatingChat] = useState(false);
+    const { toast } = useToast();
 
-    const handleUserClick = (userId: string) => {
-        // In a real app, you'd check if a conversation exists or create a new one.
-        // For now, we'll just navigate to a placeholder conversation ID.
-        const newConvId = `conv-${Math.floor(Math.random() * 100)}`;
-        router.push(`/conversations/${newConvId}`);
+    const handleUserClick = async (targetUser: UserProfile) => {
+        if (!loggedInUser || creatingChat) return;
+
+        setCreatingChat(true);
+
+        const conversationsRef = collection(firestore, 'conversations');
+        // Check if a conversation already exists between these two users
+        const q = query(conversationsRef, 
+            where('participants', 'array-contains', loggedInUser.uid)
+        );
+
+        try {
+            const querySnapshot = await getDocs(q);
+            let existingConvId: string | null = null;
+            
+            querySnapshot.forEach(doc => {
+                if (doc.data().participants.includes(targetUser.uid)) {
+                    existingConvId = doc.id;
+                }
+            });
+
+            if (existingConvId) {
+                router.push(`/conversations/${existingConvId}`);
+            } else {
+                // Create a new conversation
+                const newConv = await addDoc(conversationsRef, {
+                    participants: [loggedInUser.uid, targetUser.uid],
+                    lastMessage: {
+                        text: 'Conversation started',
+                        timestamp: serverTimestamp(),
+                    },
+                });
+                router.push(`/conversations/${newConv.id}`);
+            }
+        } catch (error) {
+            console.error("Error creating or finding chat:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Could not start a new conversation."
+            })
+        } finally {
+            setCreatingChat(false);
+        }
     }
 
-    const otherUsers = users.filter(u => u.id !== loggedInUserId);
+    const otherUsers = users.filter(u => u.uid !== loggedInUser?.uid);
 
     return (
         <div className="space-y-1 py-4">
             {otherUsers.map(user => (
                 <div 
-                    key={user.id}
-                    onClick={() => handleUserClick(user.id)}
+                    key={user.uid}
+                    onClick={() => handleUserClick(user)}
                     className="flex items-center gap-4 p-2 rounded-md hover:bg-muted cursor-pointer"
                 >
                     <Avatar className="h-10 w-10">

@@ -1,22 +1,34 @@
+
 "use client";
 
 import { ChatList } from '@/components/chat/ChatList';
 import { NewChatSheet } from '@/components/chat/NewChatSheet';
-import { conversations, users } from '@/lib/data';
-import { CircleUser, LogOut, MessageSquarePlus } from 'lucide-react';
-import Link from 'next/link';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth, useUser, useFirestore, useCollection } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { LogOut, MessageSquarePlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import type { Conversation, UserProfile } from '@/lib/types';
+import { useMemo } from 'react';
 
 export default function Home() {
   const auth = useAuth();
   const { user } = useUser();
+  const firestore = useFirestore();
   const router = useRouter();
 
   const handleLogout = async () => {
     await auth.signOut();
     router.push('/login');
   };
+
+  const conversationsQuery = useMemo(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'conversations'), where('participants', 'array-contains', user.uid));
+  }, [firestore, user]);
+
+  const { data: conversations, loading: conversationsLoading } = useCollection<Conversation>(conversationsQuery);
+  
+  const { data: users, loading: usersLoading } = useCollection<UserProfile>(collection(firestore, 'users'));
 
   return (
     <div className="flex h-screen flex-col">
@@ -33,10 +45,10 @@ export default function Home() {
         </div>
       </header>
       <main className="flex-1 overflow-y-auto">
-        <ChatList conversations={conversations} />
+        <ChatList conversations={conversations || []} allUsers={users || []} loading={conversationsLoading} />
       </main>
       <footer className="p-4">
-        <NewChatSheet users={users} />
+        <NewChatSheet users={users || []} />
       </footer>
     </div>
   );

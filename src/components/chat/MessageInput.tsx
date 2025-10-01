@@ -1,34 +1,23 @@
+
 "use client";
 
 import { useState, useRef } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Paperclip, Mic, Send, Smile } from "lucide-react";
-import type { Message } from "@/lib/data";
 
 type MessageInputProps = {
-    onSendMessage: (message: Message) => void;
-    loggedInUserId: string;
+    onSendMessage: (text: string) => void;
 }
 
-export function MessageInput({ onSendMessage, loggedInUserId }: MessageInputProps) {
+export function MessageInput({ onSendMessage }: MessageInputProps) {
     const [text, setText] = useState("");
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
-        if (text.trim()) {
-            const newMessage: Message = {
-                id: `msg-${Date.now()}`,
-                senderId: loggedInUserId,
-                text,
-                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                status: 'sent',
-                type: 'text',
-            };
-            onSendMessage(newMessage);
-            setText("");
-        }
+        onSendMessage(text);
+        setText("");
     };
     
     const handleAttachmentClick = () => {

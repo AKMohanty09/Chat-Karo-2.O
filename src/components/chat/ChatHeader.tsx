@@ -1,14 +1,15 @@
+
 "use client";
 
-import type { User } from "@/lib/data";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "./ThemeToggle";
+import type { UserProfile } from "@/lib/types";
 
 type ChatHeaderProps = {
-    user?: User;
+    user?: UserProfile | null;
 }
 
 export function ChatHeader({ user }: ChatHeaderProps) {
