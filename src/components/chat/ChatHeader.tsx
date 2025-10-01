@@ -28,21 +28,11 @@ import { cn } from "@/lib/utils";
 
 type ChatHeaderProps = {
     user?: UserProfile | null;
-    isTyping: boolean;
     onClearChat: () => void;
 }
 
-const TypingIndicator = () => (
-    <div className="bouncing-loader">
-        <div></div>
-        <div></div>
-        <div></div>
-    </div>
-);
-
-
-export function ChatHeader({ user, isTyping, onClearChat }: ChatHeaderProps) {
-    const statusText = user?.presence?.status === 'online' ? 'online' : 'offline';
+export function ChatHeader({ user, onClearChat }: ChatHeaderProps) {
+    const statusText = user?.presence?.status === 'online' ? 'Online' : 'Offline';
     const statusColor = user?.presence?.status === 'online' ? 'text-primary' : 'text-muted-foreground';
 
     return (
@@ -61,14 +51,14 @@ export function ChatHeader({ user, isTyping, onClearChat }: ChatHeaderProps) {
                                     {user.avatarFallback}
                                 </AvatarFallback>
                             </Avatar>
-                             {user.presence?.status === 'online' && !isTyping && (
+                             {user.presence?.status === 'online' && (
                                 <div className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-card" />
                             )}
                         </div>
                         <div>
                             <p className="font-semibold">{user.name}</p>
                             <div className="h-4">
-                               {isTyping ? <TypingIndicator /> : <p className={cn("text-xs transition-colors", statusColor)}>{statusText}</p>}
+                               <p className={cn("text-xs transition-colors", statusColor)}>{statusText}</p>
                             </div>
                         </div>
                     </>

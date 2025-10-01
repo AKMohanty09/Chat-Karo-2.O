@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { cn } from "@/lib/utils";
+import { TypingIndicator } from "./TypingIndicator";
 
 type ChatViewProps = {
     conversation: Conversation;
@@ -44,7 +45,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const [isOtherUserTyping, setIsOtherUserTyping] = useState(false);
     const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-    // RTDB setup for typing and presence
+    // RTDB setup for typing
     useEffect(() => {
         if (!conversation.id || !otherParticipantId) return;
 
@@ -59,7 +60,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
         return () => {
             off(typingRef, 'value', onTypingChange);
-            // Clear typing status when leaving
             const myTypingRef = ref(db, `typing/${conversation.id}/${loggedInUserId}`);
             set(myTypingRef, false);
         };
@@ -89,24 +89,21 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         const mainEl = mainContentRef.current;
         if (!mainEl) return;
     
-        // Scroll to bottom on initial load (when messages finish loading)
-        if (!messagesLoading && messages) {
-          const isInitialLoad = mainEl.dataset.initialLoad !== 'done';
-          if (isInitialLoad) {
+        const isScrolledToBottom = mainEl.scrollHeight - mainEl.clientHeight <= mainEl.scrollTop + 150;
+        
+        // Scroll to bottom on initial load
+        if (!messagesLoading && mainEl.dataset.initialLoad !== 'done') {
+          mainEl.scrollTop = mainEl.scrollHeight;
+          mainEl.dataset.initialLoad = 'done';
+          return;
+        }
+        
+        // Scroll for new messages or typing indicator
+        if (isScrolledToBottom) {
             mainEl.scrollTop = mainEl.scrollHeight;
-            mainEl.dataset.initialLoad = 'done';
-            return;
-          }
         }
     
-        // Smart scroll-to-bottom for new messages
-        if (messages && messages.length > 0) {
-            const isScrolledToBottom = mainEl.scrollHeight - mainEl.clientHeight <= mainEl.scrollTop + 150; // 150px threshold
-            if (isScrolledToBottom) {
-                mainEl.scrollTop = mainEl.scrollHeight;
-            }
-        }
-      }, [messages, messagesLoading]);
+      }, [messages, messagesLoading, isOtherUserTyping]);
 
 
     // Mark messages as read
@@ -281,7 +278,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
     return (
         <div className="flex h-screen flex-col bg-muted/20 dark:bg-background">
-            <ChatHeader user={otherParticipant} isTyping={isOtherUserTyping} onClearChat={handleClearChat} />
+            <ChatHeader user={otherParticipant} onClearChat={handleClearChat} />
             <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-2">
                 {messagesLoading && <p className="text-center text-muted-foreground">Loading messages...</p>}
                 {!messagesLoading && messages?.length === 0 && <p className="text-center text-muted-foreground">No messages yet. Say hi!</p>}
@@ -300,6 +297,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                         />
                     );
                 })}
+                {isOtherUserTyping && <TypingIndicator avatarFallback={otherParticipant?.avatarFallback} />}
             </main>
             <MessageInput 
                 onSendMessage={handleSendMessage} 
