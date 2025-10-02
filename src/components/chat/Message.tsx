@@ -1,3 +1,4 @@
+
 "use client";
 
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ function ReadReceipt({ status }: { status: MessageType['status'] }) {
     if (status === 'delivered') {
         return <CheckCheck className="h-4 w-4" />;
     }
+    // 'sent' status
     return <Check className="h-4 w-4" />;
 }
 
@@ -144,3 +146,5 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
         </div>
     );
 }
+
+    

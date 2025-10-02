@@ -6,7 +6,7 @@ import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFirestore, useCollection, useDoc } from "@/firebase";
-import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
+import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs, where, getDoc } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
 import { getDatabase, ref, onValue, off, set, onDisconnect, serverTimestamp as rtdbServerTimestamp } from "firebase/database";
 import { useToast } from "@/hooks/use-toast";
@@ -179,8 +179,28 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     
       }, [messages, messagesLoading, isOtherUserTyping]);
 
+    // Mark messages as 'delivered' when recipient comes online
+    useEffect(() => {
+        if (otherParticipant?.presence?.status === 'online' && messages && firestore && loggedInUserId) {
+            const batch = writeBatch(firestore);
+            let updated = false;
+            messages.forEach(message => {
+                if (message.senderId === loggedInUserId && message.status === 'sent') {
+                    const msgRef = doc(firestore, 'conversations', conversation.id, 'messages', message.id);
+                    batch.update(msgRef, { status: 'delivered' });
+                    updated = true;
+                }
+            });
+            if (updated) {
+                batch.commit().catch(async (serverError) => {
+                    // This could get noisy, so for now we'll just log it.
+                    console.error("Failed to update message status to delivered:", serverError);
+                });
+            }
+        }
+    }, [otherParticipant?.presence?.status, messages, firestore, loggedInUserId, conversation.id]);
 
-    // Mark messages as read
+    // Mark messages as 'read' when viewed
     useEffect(() => {
         if (messages && messages.length > 0 && firestore && loggedInUserId) {
             const batch = writeBatch(firestore);
@@ -221,7 +241,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 senderId: loggedInUserId,
                 text,
                 timestamp: serverTimestamp(),
-                status: 'sent',
+                status: otherParticipant?.presence?.status === 'online' ? 'delivered' : 'sent',
                 type: replyTo ? 'reply' : 'text',
             };
             if (replyTo) {
