@@ -14,6 +14,7 @@ import { FirestorePermissionError } from "@/firebase/errors";
 import { TypingIndicator } from "./TypingIndicator";
 import { getDatabase, ref, onValue, set, onDisconnect, off } from "firebase/database";
 import { useDebouncedCallback } from 'use-debounce';
+import { useRouter } from "next/navigation";
 
 
 type ChatViewProps = {
@@ -28,6 +29,8 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const { user } = useUser();
     const db = useDatabase();
     const auth = useAuth();
+    const router = useRouter();
+
 
     // Contextual Presence Management
     useEffect(() => {
@@ -271,6 +274,10 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         }
     };
 
+    const handleLogout = async () => {
+        await auth.signOut();
+        router.push('/login');
+    };
 
     const [replyTo, setReplyTo] = useState<MessageType | undefined>(undefined);
     const messageInputRef = useRef<HTMLInputElement>(null);
@@ -283,10 +290,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const cancelReply = () => {
         setReplyTo(undefined);
     }
-    const handleLogout = async () => {
-        await auth.signOut();
-        window.location.href = 'https://www.pw.live/';
-    };
+
     return (
         <div className="flex h-screen flex-col bg-muted/20 dark:bg-background">
             <ChatHeader user={otherParticipant} onClearChat={handleClearChat} onLogout={handleLogout} />

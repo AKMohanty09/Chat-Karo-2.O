@@ -12,6 +12,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
@@ -27,7 +28,6 @@ import {
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow, fromUnixTime } from "date-fns";
 import { useEffect, useState } from "react";
-import { CautionIcon } from "../icons/CautionIcon";
 
 type ChatHeaderProps = {
     user?: UserProfile | null;
@@ -109,6 +109,13 @@ export function ChatHeader({ user, onClearChat, onLogout }: ChatHeaderProps) {
                                     <span>Clear Chat</span>
                                 </DropdownMenuItem>
                             </AlertDialogTrigger>
+                            <DropdownMenuSeparator />
+                             <AlertDialogTrigger asChild>
+                                <DropdownMenuItem>
+                                    <LogOut className="mr-2 h-4 w-4" />
+                                    <span>Logout</span>
+                                </DropdownMenuItem>
+                            </AlertDialogTrigger>
                         </DropdownMenuContent>
                     </DropdownMenu>
                      <AlertDialogContent>
@@ -129,23 +136,18 @@ export function ChatHeader({ user, onClearChat, onLogout }: ChatHeaderProps) {
                 
                 <AlertDialog>
                     <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label="Logout">
-                            <LogOut className="h-5 w-5" />
-                        </Button>
+                       <span className="hidden">Trigger</span>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                         <AlertDialogHeader>
-                            <div className="flex justify-center">
-                                <CautionIcon />
-                            </div>
-                            <AlertDialogTitle className="text-center">Confirm Logout</AlertDialogTitle>
-                            <AlertDialogDescription className="text-center">
-                                Are you sure you want to log out and go to the Physics Wallah page?
+                            <AlertDialogTitle>Are you sure you want to log out?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                You will be returned to the login page.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
-                        <AlertDialogFooter className="sm:justify-center">
+                        <AlertDialogFooter>
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={onLogout} className="bg-destructive hover:bg-destructive/90">
+                            <AlertDialogAction onClick={onLogout}>
                                 Logout
                             </AlertDialogAction>
                         </AlertDialogFooter>

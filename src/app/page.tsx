@@ -10,6 +10,18 @@ import { useRouter } from 'next/navigation';
 import type { Conversation, UserProfile } from '@/lib/types';
 import { useMemo, useState } from 'react';
 import { ChatKaroLogo } from '@/components/icons/ChatKaroLogo';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from '@/components/ui/button';
 
 export default function Home() {
   const auth = useAuth();
@@ -45,16 +57,32 @@ export default function Home() {
         </div>
         <div className="flex items-center gap-4">
           <span className="text-sm font-medium hidden sm:inline">{user?.displayName || user?.email}</span>
-          <button onClick={handleLogout} className="flex items-center gap-2 text-muted-foreground hover:text-primary">
-            <LogOut className="h-6 w-6" />
-          </button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon" className="flex items-center gap-2 text-muted-foreground hover:text-primary">
+                <LogOut className="h-6 w-6" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure you want to log out?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  You will be returned to the login page.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleLogout}>Logout</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </header>
       <main className="flex-1 overflow-y-auto">
         <ChatList conversations={conversations || []} allUsers={users || []} loading={conversationsLoading || usersLoading} />
       </main>
       <footer className="p-2 md:p-4">
-        <NewChatSheet users={users || []} isOpen={isSheetOpen} setIsOpen={setIsSheetOpen} />
+        <NewChatSheet users={users || []} isOpen={isSheetOpen} setIsOpen={setIsOpen} />
       </footer>
     </div>
   );
