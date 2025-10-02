@@ -9,7 +9,7 @@ type TypingIndicatorProps = {
 
 export function TypingIndicator({ avatarFallback }: TypingIndicatorProps) {
     return (
-        <div className="flex items-end gap-3">
+        <div className="flex items-end gap-3 max-w-[75%]">
              <Avatar className="h-8 w-8">
                 <AvatarFallback>{avatarFallback}</AvatarFallback>
             </Avatar>

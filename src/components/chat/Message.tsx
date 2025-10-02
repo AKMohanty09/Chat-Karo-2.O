@@ -130,7 +130,7 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
     };
 
     const messageContainerClasses = cn(
-        "group relative w-fit max-w-full items-start gap-3",
+        "group relative w-fit max-w-[75%] items-start gap-3",
         isOwnMessage ? "ml-auto" : "mr-auto",
     );
 
