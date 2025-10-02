@@ -60,10 +60,12 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
         const unsubscribe = onValue(connectedRef, (snap) => {
             if (snap.val() === true) {
-                onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).catch((err) => {
-                    console.error("Could not establish onDisconnect handler:", err);
+                // Use onDisconnect to set offline status if the user loses connection
+                onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).then(() => {
+                   onDisconnect(userStatusFirestoreRef).update(isOfflineForFirestore);
                 });
                 
+                // Set online status when connected
                 set(userStatusDatabaseRef, isOnlineForDatabase);
                 updateDoc(userStatusFirestoreRef, isOnlineForFirestore).catch(async (serverError) => {
                     const permissionError = new FirestorePermissionError({
@@ -76,8 +78,14 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
             }
         });
 
+        // Set user to offline when they navigate away from the chat view
         return () => {
             unsubscribe();
+            // Set offline in Firestore when component unmounts
+            updateDoc(userStatusFirestoreRef, isOfflineForFirestore).catch(async (serverError) => {
+                // This might fail if the page is closing, so we can ignore the error
+                console.log("Could not set user to offline on unmount, likely due to page close.", serverError);
+            });
         };
     }, [loggedInUserId, firestore]);
 
@@ -209,9 +217,10 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 text,
                 timestamp: serverTimestamp(),
                 status: otherParticipant?.presence?.status === 'online' ? 'delivered' : 'sent',
-                type: replyTo ? 'reply' : 'text',
+                type: 'text',
             };
             if (replyTo) {
+                newMessage.type = 'reply';
                 const { id, ...replyToData } = replyTo;
                 newMessage.replyTo = replyToData;
             }
