@@ -42,13 +42,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
             lastChanged: rtdbServerTimestamp(),
         };
         
-        const isOfflineForFirestore = {
-            presence: {
-                status: 'offline',
-                lastChanged: serverTimestamp(),
-            }
-        };
-        
         const isOnlineForFirestore = {
             presence: {
                 status: 'online',
@@ -60,12 +53,10 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
         const unsubscribe = onValue(connectedRef, (snap) => {
             if (snap.val() === true) {
-                // Use onDisconnect to set offline status if the user loses connection
-                onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).then(() => {
-                   onDisconnect(userStatusFirestoreRef).update(isOfflineForFirestore);
-                });
+                // Use onDisconnect to set offline status in RTDB if the user loses connection
+                onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase);
                 
-                // Set online status when connected
+                // Set online status in RTDB and Firestore when connected
                 set(userStatusDatabaseRef, isOnlineForDatabase);
                 updateDoc(userStatusFirestoreRef, isOnlineForFirestore).catch(async (serverError) => {
                     const permissionError = new FirestorePermissionError({
@@ -78,14 +69,10 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
             }
         });
 
-        // Set user to offline when they navigate away from the chat view
+        // Cleanup when the component unmounts or user navigates away
         return () => {
             unsubscribe();
-            // Set offline in Firestore when component unmounts
-            updateDoc(userStatusFirestoreRef, isOfflineForFirestore).catch(async (serverError) => {
-                // This might fail if the page is closing, so we can ignore the error
-                console.log("Could not set user to offline on unmount, likely due to page close.", serverError);
-            });
+            // The onDisconnect handles browser closure. For navigation, we'll let the new flow handle it.
         };
     }, [loggedInUserId, firestore]);
 
