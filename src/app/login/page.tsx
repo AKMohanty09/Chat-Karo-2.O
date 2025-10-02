@@ -9,10 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { ChatKaroLogo } from "@/components/icons/ChatKaroLogo";
 import { useAuth } from "@/firebase";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
+import { ChatKaroLogo } from "@/components/icons/ChatKaroLogo";
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
