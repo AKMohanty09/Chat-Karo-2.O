@@ -5,10 +5,10 @@ import { ChatHeader } from "./ChatHeader";
 import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFirestore, useCollection, useDoc } from "@/firebase";
+import { useFirestore, useCollection, useDoc, useUser } from "@/firebase";
 import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
-import { getDatabase, ref, onValue, off, set, onDisconnect, serverTimestamp as rtdbServerTimestamp } from "firebase/database";
+import { getDatabase, ref, onValue, off, set } from "firebase/database";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
@@ -23,58 +23,44 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const firestore = useFirestore();
     const otherParticipantId = conversation.participants.find(p => p !== loggedInUserId);
     const { toast } = useToast();
+    const { user } = useUser();
 
-    // Presence Management
+    // Contextual Presence Management
     useEffect(() => {
-        if (!loggedInUserId || !firestore) return;
+        if (!user || !firestore) return;
 
-        const db = getDatabase();
-        const userStatusDatabaseRef = ref(db, '/status/' + loggedInUserId);
-        const userStatusFirestoreRef = doc(firestore, 'users', loggedInUserId);
-
-        const isOfflineForDatabase = {
-            status: 'offline',
-            lastChanged: rtdbServerTimestamp(),
-        };
-
-        const isOnlineForDatabase = {
-            status: 'online',
-            lastChanged: rtdbServerTimestamp(),
-        };
+        const userDocRef = doc(firestore, 'users', user.uid);
         
+        // Set user to online when they enter the conversation
         const isOnlineForFirestore = {
             presence: {
                 status: 'online',
                 lastChanged: serverTimestamp(),
             }
         };
-
-        const connectedRef = ref(db, '.info/connected');
-
-        const unsubscribe = onValue(connectedRef, (snap) => {
-            if (snap.val() === true) {
-                // Use onDisconnect to set offline status in RTDB if the user loses connection
-                onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase);
-                
-                // Set online status in RTDB and Firestore when connected
-                set(userStatusDatabaseRef, isOnlineForDatabase);
-                updateDoc(userStatusFirestoreRef, isOnlineForFirestore).catch(async (serverError) => {
-                    const permissionError = new FirestorePermissionError({
-                        path: userStatusFirestoreRef.path,
-                        operation: 'update',
-                        requestResourceData: isOnlineForFirestore,
-                    });
-                    errorEmitter.emit('permission-error', permissionError);
-                });
-            }
+        updateDoc(userDocRef, isOnlineForFirestore).catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'update',
+                requestResourceData: isOnlineForFirestore,
+            });
+            errorEmitter.emit('permission-error', permissionError);
         });
 
-        // Cleanup when the component unmounts or user navigates away
+        // Set user to offline when they leave the conversation
         return () => {
-            unsubscribe();
-            // The onDisconnect handles browser closure. For navigation, we'll let the new flow handle it.
+             const isOfflineForFirestore = {
+                presence: {
+                    status: 'offline',
+                    lastChanged: serverTimestamp(),
+                }
+            };
+            updateDoc(userDocRef, isOfflineForFirestore).catch(async (serverError) => {
+                // We don't need to show a permission error on logout/navigation
+                console.error("Failed to set user offline:", serverError);
+            });
         };
-    }, [loggedInUserId, firestore]);
+    }, [user, firestore]);
 
     const otherParticipantRef = useMemo(() => {
         if (!firestore || !otherParticipantId) return null;

@@ -1,2 +1,2 @@
-// Flows will be imported for their side effects in this file.
-import './flows/presence-flow';
+// This file is intentionally blank.
+// Flows can be imported for their side effects in this file if needed.
