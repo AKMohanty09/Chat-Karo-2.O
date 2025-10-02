@@ -29,12 +29,9 @@ export default function Home() {
   const firestore = useFirestore();
   const router = useRouter();
 
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [isSheetOpen, setIsOpen] = useState(false);
 
   const handleLogout = async () => {
-    // The onDisconnect handler in ChatView is now responsible for presence.
-    // No need to manually set offline here, which simplifies the logic
-    // and prevents race conditions on logout.
     await auth.signOut();
     router.push('/login');
   };
