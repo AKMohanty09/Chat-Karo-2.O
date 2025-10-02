@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, forwardRef, useImperativeHandle } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Paperclip, Mic, Send, Smile, X } from "lucide-react";
@@ -13,14 +14,20 @@ type MessageInputProps = {
     onCancelReply: () => void;
 }
 
-export function MessageInput({ onSendMessage, onInputChange, replyTo, onCancelReply }: MessageInputProps) {
+export const MessageInput = forwardRef<HTMLInputElement, MessageInputProps>(
+    ({ onSendMessage, onInputChange, replyTo, onCancelReply }, ref) => {
     const [text, setText] = useState("");
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const localInputRef = useRef<HTMLInputElement>(null);
+
+    useImperativeHandle(ref, () => localInputRef.current!);
+
 
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
         onSendMessage(text, replyTo);
         setText("");
+        onCancelReply();
     };
     
     const handleAttachmentClick = () => {
@@ -36,7 +43,7 @@ export function MessageInput({ onSendMessage, onInputChange, replyTo, onCancelRe
         <footer className="border-t bg-card p-2 md:p-4">
             {replyTo && (
                 <div className="mb-2 flex items-center justify-between rounded-md bg-muted p-2">
-                    <div className="text-sm">
+                    <div className="text-sm overflow-hidden">
                         <p className="font-semibold">Replying to {replyTo.senderId === 'user-0' ? 'yourself' : 'them'}</p>
                         <p className="truncate text-muted-foreground">{replyTo.text}</p>
                     </div>
@@ -54,12 +61,13 @@ export function MessageInput({ onSendMessage, onInputChange, replyTo, onCancelRe
 
                 <div className="relative flex-1">
                     <Input
+                        ref={localInputRef}
                         type="text"
                         placeholder="Type a message..."
                         value={text}
                         onChange={handleTextChange}
                         className="rounded-full py-5 pr-12"
-                        autoFocus={!!replyTo}
+                        autoComplete="off"
                     />
                     <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2">
                         <Smile className="h-5 w-5 text-muted-foreground" />
@@ -81,4 +89,5 @@ export function MessageInput({ onSendMessage, onInputChange, replyTo, onCancelRe
             </form>
         </footer>
     )
-}
+});
+MessageInput.displayName = "MessageInput";

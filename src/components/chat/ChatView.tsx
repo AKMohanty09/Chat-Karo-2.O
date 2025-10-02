@@ -6,13 +6,12 @@ import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFirestore, useCollection, useDoc } from "@/firebase";
-import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs, where, getDoc } from "firebase/firestore";
+import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
 import { getDatabase, ref, onValue, off, set, onDisconnect, serverTimestamp as rtdbServerTimestamp } from "firebase/database";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
-import { cn } from "@/lib/utils";
 import { TypingIndicator } from "./TypingIndicator";
 
 type ChatViewProps = {
@@ -25,7 +24,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const otherParticipantId = conversation.participants.find(p => p !== loggedInUserId);
     const { toast } = useToast();
 
-    // Presence Management
+    // Presence Management moved here
     useEffect(() => {
         if (!loggedInUserId || !firestore) return;
 
@@ -61,12 +60,10 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
         const unsubscribe = onValue(connectedRef, (snap) => {
             if (snap.val() === true) {
-                // We're connected.
                 onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).catch((err) => {
                     console.error("Could not establish onDisconnect handler:", err);
                 });
-
-                // Set the user's status to 'online' in RTDB and Firestore
+                
                 set(userStatusDatabaseRef, isOnlineForDatabase);
                 updateDoc(userStatusFirestoreRef, isOnlineForFirestore).catch(async (serverError) => {
                     const permissionError = new FirestorePermissionError({
@@ -78,7 +75,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 });
             }
         });
-
+        
         const handleBeforeUnload = () => {
           if (loggedInUserId) {
             set(ref(db, '/status/' + loggedInUserId), isOfflineForDatabase);
@@ -89,13 +86,13 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         window.addEventListener('beforeunload', handleBeforeUnload);
 
         return () => {
-          unsubscribe();
-          window.removeEventListener('beforeunload', handleBeforeUnload);
-          if (loggedInUserId) {
-            // Set offline status when user navigates away from chat view
-            set(userStatusDatabaseRef, isOfflineForDatabase);
-            updateDoc(userStatusFirestoreRef, isOfflineForFirestore);
-          }
+            unsubscribe();
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+            // When user navigates away from chat, set them to offline
+            if (loggedInUserId) {
+                set(userStatusDatabaseRef, isOfflineForDatabase);
+                updateDoc(userStatusFirestoreRef, isOfflineForFirestore);
+            }
         };
     }, [loggedInUserId, firestore]);
 
@@ -165,16 +162,16 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     
         const isScrolledToBottom = mainEl.scrollHeight - mainEl.clientHeight <= mainEl.scrollTop + 150;
         
-        // Scroll to bottom on initial load
         if (!messagesLoading && mainEl.dataset.initialLoad !== 'done') {
           mainEl.scrollTop = mainEl.scrollHeight;
           mainEl.dataset.initialLoad = 'done';
           return;
         }
         
-        // Scroll for new messages or typing indicator
         if (isScrolledToBottom) {
-            mainEl.scrollTop = mainEl.scrollHeight;
+            setTimeout(() => {
+              mainEl.scrollTop = mainEl.scrollHeight;
+            }, 0);
         }
     
       }, [messages, messagesLoading, isOtherUserTyping]);
@@ -193,7 +190,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
             });
             if (updated) {
                 batch.commit().catch(async (serverError) => {
-                    // This could get noisy, so for now we'll just log it.
                     console.error("Failed to update message status to delivered:", serverError);
                 });
             }
@@ -260,7 +256,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
               });
 
 
-            // Update the last message and unread count on the conversation
             const conversationDoc = doc(firestore, 'conversations', conversation.id);
             const currentUnread = conversation.unreadCounts?.[otherParticipantId!] || 0;
             const updateData = {
@@ -287,7 +282,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         const messageRef = doc(firestore, 'conversations', conversation.id, 'messages', messageId);
         deleteDoc(messageRef)
             .then(async () => {
-                // If it was the last message, update the conversation's lastMessage
                 if (conversation.lastMessage && messages?.slice(-1)[0]?.id === messageId) {
                     const newLastMessage = messages.length > 1 ? messages[messages.length - 2] : { text: 'Chat cleared', timestamp: serverTimestamp(), senderId: loggedInUserId };
                      const conversationDoc = doc(firestore, 'conversations', conversation.id);
@@ -333,7 +327,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 batch.delete(doc.ref);
             });
 
-            // Also update the conversation's lastMessage
             const conversationDocRef = doc(firestore, 'conversations', conversation.id);
             batch.update(conversationDocRef, {
                 lastMessage: {
@@ -346,7 +339,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
             });
 
             await batch.commit();
-
             toast({ title: "Chat cleared successfully." });
 
         } catch (error) {
@@ -361,9 +353,11 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
 
     const [replyTo, setReplyTo] = useState<MessageType | undefined>(undefined);
+    const messageInputRef = useRef<HTMLInputElement>(null);
 
     const onReply = (message: MessageType) => {
         setReplyTo(message);
+        messageInputRef.current?.focus();
     }
     
     const cancelReply = () => {
@@ -371,9 +365,9 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     }
 
     return (
-        <div className="flex h-screen flex-col bg-muted/20 dark:bg-background">
+        <div className="flex h-screen flex-col bg-muted/20 dark:bg-background overflow-hidden">
             <ChatHeader user={otherParticipant} onClearChat={handleClearChat} />
-            <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+            <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-2">
                 {messagesLoading && <p className="text-center text-muted-foreground">Loading messages...</p>}
                 {!messagesLoading && messages?.length === 0 && <p className="text-center text-muted-foreground">No messages yet. Say hi!</p>}
                 {messages?.map((msg) => {
@@ -390,6 +384,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 {isOtherUserTyping && <TypingIndicator avatarFallback={otherParticipant?.avatarFallback} />}
             </main>
             <MessageInput 
+                ref={messageInputRef}
                 onSendMessage={handleSendMessage} 
                 onInputChange={handleInputChange}
                 replyTo={replyTo}
@@ -398,7 +393,3 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         </div>
     );
 }
-
-    
-
-    
