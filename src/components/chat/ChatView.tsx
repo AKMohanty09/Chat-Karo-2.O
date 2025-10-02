@@ -240,14 +240,13 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         const conversationDocRef = doc(firestore, 'conversations', conversation.id);
     
         // Check if the message to be deleted is the current last message
-        const isLastMessage = conversation.lastMessage && messages?.slice(-1)[0]?.id === messageId;
+        const isLastMessage = messages && messages.length > 0 && messages[messages.length - 1].id === messageId;
     
         deleteDoc(messageRef)
             .then(() => {
                 toast({ title: "Message Deleted" });
     
                 if (isLastMessage) {
-                    // Refetch the new last message from the database to ensure accuracy
                     const messagesQuery = query(
                         collection(firestore, 'conversations', conversation.id, 'messages'),
                         orderBy('timestamp', 'desc'),
@@ -264,7 +263,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                                 senderId: lastDoc.senderId,
                             };
                         } else {
-                            // No messages left, clear the last message field
                             newLastMessage = {
                                 text: 'Chat cleared',
                                 timestamp: serverTimestamp(),
@@ -374,3 +372,5 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         </div>
     );
 }
+
+    
