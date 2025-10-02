@@ -1,8 +1,9 @@
+
 "use client";
 
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import Link from "next/link";
-import { ArrowLeft, MoreVertical, Trash2 } from "lucide-react";
+import { ArrowLeft, MoreVertical, Trash2, LogOut } from "lucide-react";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "./ThemeToggle";
 import type { UserProfile } from "@/lib/types";
@@ -30,6 +31,7 @@ import { useEffect, useState } from "react";
 type ChatHeaderProps = {
     user?: UserProfile | null;
     onClearChat: () => void;
+    onLogout: () => void;
 }
 
 const formatLastSeen = (timestamp: any) => {
@@ -38,7 +40,7 @@ const formatLastSeen = (timestamp: any) => {
     return `Last seen ${formatDistanceToNow(date, { addSuffix: true })}`;
 };
 
-export function ChatHeader({ user, onClearChat }: ChatHeaderProps) {
+export function ChatHeader({ user, onClearChat, onLogout }: ChatHeaderProps) {
     const [statusText, setStatusText] = useState(user?.presence?.status === 'online' ? 'Online' : formatLastSeen(user?.presence?.lastChanged));
 
     useEffect(() => {
@@ -123,6 +125,9 @@ export function ChatHeader({ user, onClearChat }: ChatHeaderProps) {
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
+                <Button variant="ghost" size="icon" onClick={onLogout} aria-label="Logout">
+                    <LogOut className="h-5 w-5" />
+                </Button>
                 <ThemeToggle />
             </div>
         </header>

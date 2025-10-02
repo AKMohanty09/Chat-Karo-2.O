@@ -4,8 +4,8 @@
 import { ChatHeader } from "./ChatHeader";
 import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useFirestore, useCollection, useDoc, useUser, useDatabase } from "@/firebase";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useFirestore, useCollection, useDoc, useUser, useDatabase, useAuth } from "@/firebase";
 import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs, limit, where, getDoc } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
@@ -27,6 +27,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const { toast } = useToast();
     const { user } = useUser();
     const db = useDatabase();
+    const auth = useAuth();
 
     // Contextual Presence Management
     useEffect(() => {
@@ -282,11 +283,14 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const cancelReply = () => {
         setReplyTo(undefined);
     }
-
+    const handleLogout = async () => {
+        await auth.signOut();
+        window.location.href = 'https://www.pw.live/';
+    };
     return (
         <div className="flex h-screen flex-col bg-muted/20 dark:bg-background">
-            <ChatHeader user={otherParticipant} onClearChat={handleClearChat} />
-            <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-2">
+            <ChatHeader user={otherParticipant} onClearChat={handleClearChat} onLogout={handleLogout} />
+            <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-4">
                 {messagesLoading && <p className="text-center text-muted-foreground">Loading messages...</p>}
                 {!messagesLoading && messages?.length === 0 && <p className="text-center text-muted-foreground">No messages yet. Say hi!</p>}
                 {messages?.map((msg) => {
@@ -311,5 +315,3 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         </div>
     );
 }
-
-    
