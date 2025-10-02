@@ -3,7 +3,7 @@
 
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import Link from "next/link";
-import { ArrowLeft, MoreVertical, Trash2, LogOut } from "lucide-react";
+import { ArrowLeft, MoreVertical, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "./ThemeToggle";
 import type { UserProfile } from "@/lib/types";
@@ -12,7 +12,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
@@ -32,7 +31,6 @@ import { useEffect, useState } from "react";
 type ChatHeaderProps = {
     user?: UserProfile | null;
     onClearChat: () => void;
-    onLogout: () => void;
 }
 
 const formatLastSeen = (timestamp: any) => {
@@ -41,7 +39,7 @@ const formatLastSeen = (timestamp: any) => {
     return `Last seen ${formatDistanceToNow(date, { addSuffix: true })}`;
 };
 
-export function ChatHeader({ user, onClearChat, onLogout }: ChatHeaderProps) {
+export function ChatHeader({ user, onClearChat }: ChatHeaderProps) {
     const [statusText, setStatusText] = useState(user?.presence?.status === 'online' ? 'Online' : formatLastSeen(user?.presence?.lastChanged));
 
     useEffect(() => {
@@ -109,13 +107,6 @@ export function ChatHeader({ user, onClearChat, onLogout }: ChatHeaderProps) {
                                     <span>Clear Chat</span>
                                 </DropdownMenuItem>
                             </AlertDialogTrigger>
-                            <DropdownMenuSeparator />
-                             <AlertDialogTrigger asChild>
-                                <DropdownMenuItem>
-                                    <LogOut className="mr-2 h-4 w-4" />
-                                    <span>Logout</span>
-                                </DropdownMenuItem>
-                            </AlertDialogTrigger>
                         </DropdownMenuContent>
                     </DropdownMenu>
                      <AlertDialogContent>
@@ -130,26 +121,6 @@ export function ChatHeader({ user, onClearChat, onLogout }: ChatHeaderProps) {
                         <AlertDialogAction onClick={onClearChat} className="bg-destructive hover:bg-destructive/90">
                             Clear Chat
                         </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-                
-                <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                       <span className="hidden">Trigger</span>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Are you sure you want to log out?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                You will be returned to the login page.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={onLogout}>
-                                Logout
-                            </AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>

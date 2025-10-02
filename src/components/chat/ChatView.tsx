@@ -274,11 +274,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         }
     };
 
-    const handleLogout = async () => {
-        await auth.signOut();
-        router.push('/login');
-    };
-
     const [replyTo, setReplyTo] = useState<MessageType | undefined>(undefined);
     const messageInputRef = useRef<HTMLInputElement>(null);
 
@@ -293,7 +288,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
     return (
         <div className="flex h-screen flex-col bg-muted/20 dark:bg-background">
-            <ChatHeader user={otherParticipant} onClearChat={handleClearChat} onLogout={handleLogout} />
+            <ChatHeader user={otherParticipant} onClearChat={handleClearChat} />
             <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-4">
                 {messagesLoading && <p className="text-center text-muted-foreground">Loading messages...</p>}
                 {!messagesLoading && messages?.length === 0 && <p className="text-center text-muted-foreground">No messages yet. Say hi!</p>}
