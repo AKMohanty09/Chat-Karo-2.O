@@ -27,6 +27,9 @@ import {
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow, fromUnixTime } from "date-fns";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/firebase";
+import { useRouter } from "next/navigation";
+import { CautionIcon } from "../icons/CautionIcon";
 
 type ChatHeaderProps = {
     user?: UserProfile | null;
@@ -41,6 +44,13 @@ const formatLastSeen = (timestamp: any) => {
 
 export function ChatHeader({ user, onClearChat }: ChatHeaderProps) {
     const [statusText, setStatusText] = useState(user?.presence?.status === 'online' ? 'Online' : formatLastSeen(user?.presence?.lastChanged));
+    const auth = useAuth();
+    const router = useRouter();
+
+    const handleLogout = async () => {
+        await auth.signOut();
+        router.push('https://www.pw.live');
+    };
 
     useEffect(() => {
         const updateStatus = () => {
@@ -93,6 +103,27 @@ export function ChatHeader({ user, onClearChat }: ChatHeaderProps) {
                 )}
             </div>
             <div className="flex items-center">
+                 <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                         <Button variant="ghost" size="icon">
+                           <CautionIcon />
+                         </Button>
+                    </AlertDialogTrigger>
+                     <AlertDialogContent>
+                        <AlertDialogHeader>
+                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will log you out and redirect you to an external page.
+                        </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleLogout}>
+                            Logout
+                        </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
                  <AlertDialog>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
