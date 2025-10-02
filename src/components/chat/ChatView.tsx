@@ -1,3 +1,4 @@
+
 "use client";
 
 import { ChatHeader } from "./ChatHeader";
@@ -7,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFirestore, useCollection, useDoc } from "@/firebase";
 import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
-import { getDatabase, ref, onValue, off, set } from "firebase/database";
+import { getDatabase, ref, onValue, off, set, onDisconnect, serverTimestamp as rtdbServerTimestamp } from "firebase/database";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
@@ -23,6 +24,80 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const firestore = useFirestore();
     const otherParticipantId = conversation.participants.find(p => p !== loggedInUserId);
     const { toast } = useToast();
+
+    // Presence Management
+    useEffect(() => {
+        if (!loggedInUserId || !firestore) return;
+
+        const db = getDatabase();
+        const userStatusDatabaseRef = ref(db, '/status/' + loggedInUserId);
+        const userStatusFirestoreRef = doc(firestore, 'users', loggedInUserId);
+
+        const isOfflineForDatabase = {
+            status: 'offline',
+            lastChanged: rtdbServerTimestamp(),
+        };
+
+        const isOnlineForDatabase = {
+            status: 'online',
+            lastChanged: rtdbServerTimestamp(),
+        };
+        
+        const isOfflineForFirestore = {
+            presence: {
+                status: 'offline',
+                lastChanged: serverTimestamp(),
+            }
+        };
+        
+        const isOnlineForFirestore = {
+            presence: {
+                status: 'online',
+                lastChanged: serverTimestamp(),
+            }
+        };
+
+        const connectedRef = ref(db, '.info/connected');
+
+        const unsubscribe = onValue(connectedRef, (snap) => {
+            if (snap.val() === true) {
+                // We're connected.
+                onDisconnect(userStatusDatabaseRef).set(isOfflineForDatabase).catch((err) => {
+                    console.error("Could not establish onDisconnect handler:", err);
+                });
+
+                // Set the user's status to 'online' in RTDB and Firestore
+                set(userStatusDatabaseRef, isOnlineForDatabase);
+                updateDoc(userStatusFirestoreRef, isOnlineForFirestore).catch(async (serverError) => {
+                    const permissionError = new FirestorePermissionError({
+                        path: userStatusFirestoreRef.path,
+                        operation: 'update',
+                        requestResourceData: isOnlineForFirestore,
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
+                });
+            }
+        });
+
+        const handleBeforeUnload = () => {
+          if (loggedInUserId) {
+            set(ref(db, '/status/' + loggedInUserId), isOfflineForDatabase);
+            updateDoc(doc(firestore, 'users', loggedInUserId), isOfflineForFirestore);
+          }
+        };
+
+        window.addEventListener('beforeunload', handleBeforeUnload);
+
+        return () => {
+          unsubscribe();
+          window.removeEventListener('beforeunload', handleBeforeUnload);
+          if (loggedInUserId) {
+            // Set offline status when user navigates away from chat view
+            set(userStatusDatabaseRef, isOfflineForDatabase);
+            updateDoc(userStatusFirestoreRef, isOfflineForFirestore);
+          }
+        };
+    }, [loggedInUserId, firestore]);
 
     const otherParticipantRef = useMemo(() => {
         if (!firestore || !otherParticipantId) return null;
@@ -307,3 +382,5 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         </div>
     );
 }
+
+    
