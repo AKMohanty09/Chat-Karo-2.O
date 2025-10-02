@@ -14,9 +14,10 @@ import { FirestorePermissionError } from "@/firebase/errors";
 
 type UserListProps = {
     users: UserProfile[];
+    setIsOpen: (isOpen: boolean) => void;
 }
 
-export function UserList({ users }: UserListProps) {
+export function UserList({ users, setIsOpen }: UserListProps) {
     const router = useRouter();
     const { user: loggedInUser } = useUser();
     const firestore = useFirestore();
@@ -30,21 +31,23 @@ export function UserList({ users }: UserListProps) {
 
         try {
             const conversationsRef = collection(firestore, 'conversations');
-            // Check if a conversation already exists between these two users
-            const q = query(conversationsRef, 
-                where('participants', 'in', [[loggedInUser.uid, targetUser.uid], [targetUser.uid, loggedInUser.uid]])
+            
+            const q = query(
+                conversationsRef,
+                where('participants', 'array-contains', loggedInUser.uid)
             );
+
             const querySnapshot = await getDocs(q);
             let existingConvId: string | null = null;
             
-            if (!querySnapshot.empty) {
-                // Check permissions on existing conversations
-                const accessibleDocs = querySnapshot.docs.filter(doc => doc.data().participants.includes(loggedInUser.uid));
-                if(accessibleDocs.length > 0) {
-                    existingConvId = accessibleDocs[0].id;
+            querySnapshot.forEach(doc => {
+                const conversation = doc.data();
+                if (conversation.participants.includes(targetUser.uid)) {
+                    existingConvId = doc.id;
                 }
-            }
+            });
 
+            setIsOpen(false);
             if (existingConvId) {
                 router.push(`/conversations/${existingConvId}`);
             } else {

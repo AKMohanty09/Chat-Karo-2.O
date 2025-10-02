@@ -9,11 +9,13 @@ import type { UserProfile } from "@/lib/types";
 
 type NewChatSheetProps = {
     users: UserProfile[];
+    isOpen: boolean;
+    setIsOpen: (isOpen: boolean) => void;
 }
 
-export function NewChatSheet({ users }: NewChatSheetProps) {
+export function NewChatSheet({ users, isOpen, setIsOpen }: NewChatSheetProps) {
   return (
-    <Sheet>
+    <Sheet open={isOpen} onOpenChange={setIsOpen}>
       <SheetTrigger asChild>
         <Button className="w-full" size="lg">
           <MessageSquarePlus className="mr-2 h-5 w-5" />
@@ -25,7 +27,7 @@ export function NewChatSheet({ users }: NewChatSheetProps) {
           <SheetTitle>Start a new chat</SheetTitle>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto">
-            <UserList users={users} />
+            <UserList users={users} setIsOpen={setIsOpen} />
         </div>
       </SheetContent>
     </Sheet>
