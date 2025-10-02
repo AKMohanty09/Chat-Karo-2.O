@@ -30,13 +30,16 @@ function ReadReceipt({ status }: { status: MessageType['status'] }) {
     return <Check className="h-4 w-4" />;
 }
 
-function ReplyCard({ message, senderName }: { message: NonNullable<MessageType['replyTo']>, senderName: string }) {
+function ReplyCard({ message, senderName, isOwnMessage }: { message: NonNullable<MessageType['replyTo']>, senderName: string, isOwnMessage: boolean }) {
     return (
-        <div className="mb-2 rounded-md border-l-2 border-primary bg-secondary p-2 text-sm">
-            <p className="font-semibold">{senderName}</p>
-            {message.type === 'image' && <p className="text-muted-foreground">📷 Photo</p>}
-            {message.type === 'voice' && <p className="text-muted-foreground">🎤 Voice Message</p>}
-            {message.type === 'text' && <p className="text-muted-foreground truncate">{message.text}</p>}
+        <div className={cn(
+            "mb-2 rounded-md border-l-2 border-primary p-2 text-sm",
+            isOwnMessage ? "bg-transparent" : "bg-secondary"
+        )}>
+            <p className={cn("font-semibold", isOwnMessage && "text-primary-foreground/90")}>{senderName}</p>
+            {message.type === 'image' && <p className={cn("text-muted-foreground", isOwnMessage && "text-primary-foreground/80")}>📷 Photo</p>}
+            {message.type === 'voice' && <p className={cn("text-muted-foreground", isOwnMessage && "text-primary-foreground/80")}>🎤 Voice Message</p>}
+            {message.type === 'text' && <p className={cn("truncate", isOwnMessage ? "text-primary-foreground/80" : "text-muted-foreground" )}>{message.text}</p>}
         </div>
     )
 }
@@ -148,7 +151,7 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
                 style={{ transform: `translateX(${dragX}px)` }}
             >
                 <div className={messageBubbleClasses}>
-                    {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} senderName={replySenderName} />}
+                    {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} senderName={replySenderName} isOwnMessage={isOwnMessage} />}
 
                     {renderMessageContent()}
                     
