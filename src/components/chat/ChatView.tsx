@@ -8,7 +8,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFirestore, useCollection, useDoc, useUser } from "@/firebase";
 import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
-import { getDatabase, ref, onValue, off, set } from "firebase/database";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
@@ -78,48 +77,10 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const mainContentRef = useRef<HTMLDivElement>(null);
 
     // Typing and presence state
-    const [isTyping, setIsTyping] = useState(false);
     const [isOtherUserTyping, setIsOtherUserTyping] = useState(false);
-    const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-    // RTDB setup for typing
-    useEffect(() => {
-        if (!conversation.id || !otherParticipantId) return;
-
-        const db = getDatabase();
-        const typingRef = ref(db, `typing/${conversation.id}/${otherParticipantId}`);
-
-        const onTypingChange = (snapshot: any) => {
-            setIsOtherUserTyping(snapshot.val() === true);
-        };
-
-        onValue(typingRef, onTypingChange);
-
-        return () => {
-            off(typingRef, 'value', onTypingChange);
-            const myTypingRef = ref(db, `typing/${conversation.id}/${loggedInUserId}`);
-            set(myTypingRef, false);
-        };
-    }, [conversation.id, otherParticipantId, loggedInUserId]);
-
-    const updateTypingStatus = (typing: boolean) => {
-        if (typing !== isTyping) {
-            setIsTyping(typing);
-            const db = getDatabase();
-            const myTypingRef = ref(db, `typing/${conversation.id}/${loggedInUserId}`);
-            set(myTypingRef, typing);
-        }
-    };
-
-    const handleInputChange = (text: string) => {
-        if (typingTimeoutRef.current) {
-            clearTimeout(typingTimeoutRef.current);
-        }
-        updateTypingStatus(true);
-        typingTimeoutRef.current = setTimeout(() => {
-            updateTypingStatus(false);
-        }, 3000);
-    };
+    // RTDB is no longer used for typing to simplify the logic.
+    // If you need multi-user typing indicators, this would be the place to add it back.
 
     // Scroll logic
     useEffect(() => {
@@ -181,8 +142,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     
     const handleSendMessage = (text: string, replyTo?: MessageType) => {
         if (text.trim()) {
-            updateTypingStatus(false);
-            if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
 
             const messagesCol = collection(firestore, 'conversations', conversation.id, 'messages');
             const newMessage: Omit<MessageType, 'id'> = {
@@ -339,7 +298,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
             <MessageInput 
                 ref={messageInputRef}
                 onSendMessage={handleSendMessage} 
-                onInputChange={handleInputChange}
+                onInputChange={() => {}}
                 replyTo={replyTo}
                 onCancelReply={cancelReply}
             />

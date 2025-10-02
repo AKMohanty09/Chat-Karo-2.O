@@ -95,9 +95,11 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
         const deltaY = e.clientY - dragStartRef.current.y;
         
         if (!isDragging) {
+            // Only start dragging if horizontal movement is greater than vertical
             if (Math.abs(deltaX) > 5 && Math.abs(deltaX) > Math.abs(deltaY)) {
                 setIsDragging(true);
             } else if (Math.abs(deltaY) > 5) {
+                // If vertical movement is significant, release pointer to allow scrolling
                 messageRef.current?.releasePointerCapture(e.pointerId);
                 return;
             }
@@ -105,7 +107,6 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
         
         if (isDragging) {
             const newDragX = isOwnMessage ? Math.min(0, deltaX) : Math.max(0, deltaX);
-            const threshold = isOwnMessage ? -REPLY_THRESHOLD : REPLY_THRESHOLD;
             const maxDrag = isOwnMessage ? -REPLY_THRESHOLD - 20 : REPLY_THRESHOLD + 20;
 
             if (isOwnMessage) {
@@ -154,60 +155,60 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
     
     const transitionClass = isDragging ? '' : 'transition-transform duration-200 ease-out';
     
-    const replyIconSide = isOwnMessage ? 'right-0' : 'left-0';
-
     return (
         <div 
-            className={cn("relative w-full", isOwnMessage ? "flex justify-end" : "flex justify-start")}
+            className="w-full overflow-hidden"
             style={{ touchAction: 'pan-y' }}
         >
-            <div className={cn("absolute inset-y-0 flex items-center", isOwnMessage ? "pr-4 right-full" : "pl-4 left-full")}>
-                 <Reply className={cn("h-5 w-5 text-muted-foreground transition-opacity", (dragX > 20 || dragX < -20) ? 'opacity-100' : 'opacity-0')} />
-            </div>
-            <div
-                ref={messageRef}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerCancel={handlePointerUp}
-                className={cn(messageContainerClasses, transitionClass)}
-                style={{ transform: `translateX(${dragX}px)` }}
-            >
-                <div className={messageBubbleClasses}>
-                    {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} senderName={replySenderName} isOwnMessage={isOwnMessage} />}
-
-                    <LinkifiedText text={message.text} isOwnMessage={isOwnMessage} />
-                    
-                    <div className="mt-1 flex items-center justify-end gap-2 text-xs">
-                        <span className={cn(isOwnMessage ? "text-primary-foreground/70" : "text-muted-foreground")}>{formatTimestamp(message.timestamp)}</span>
-                        {isOwnMessage && <ReadReceipt status={message.status} />}
-                    </div>
+            <div className={cn("relative w-full", isOwnMessage ? "flex justify-end" : "flex justify-start")}>
+                <div className={cn("absolute inset-y-0 flex items-center", isOwnMessage ? "pr-4 right-full" : "pl-4 left-full")}>
+                     <Reply className={cn("h-5 w-5 text-muted-foreground transition-opacity", (dragX > 20 || dragX < -20) ? 'opacity-100' : 'opacity-0')} />
                 </div>
+                <div
+                    ref={messageRef}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerUp}
+                    className={cn(messageContainerClasses, transitionClass)}
+                    style={{ transform: `translateX(${dragX}px)` }}
+                >
+                    <div className={messageBubbleClasses}>
+                        {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} senderName={replySenderName} isOwnMessage={isOwnMessage} />}
 
-                <div className={cn(
-                    "absolute top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100",
-                    isOwnMessage ? "left-0 -translate-x-full pr-2" : "right-0 translate-x-full pl-2",
-                    isDragging && 'opacity-0' // Hide on drag
-                )}>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-7 w-7">
-                                <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                            <DropdownMenuItem onClick={() => onReply(message)}>
-                                <Reply className="mr-2 h-4 w-4" />
-                                <span>Reply</span>
-                            </DropdownMenuItem>
-                            {isOwnMessage && (
-                                <DropdownMenuItem onClick={() => onDelete(message.id)} className="text-destructive focus:text-destructive">
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    <span>Delete</span>
+                        <LinkifiedText text={message.text} isOwnMessage={isOwnMessage} />
+                        
+                        <div className="mt-1 flex items-center justify-end gap-2 text-xs">
+                            <span className={cn(isOwnMessage ? "text-primary-foreground/70" : "text-muted-foreground")}>{formatTimestamp(message.timestamp)}</span>
+                            {isOwnMessage && <ReadReceipt status={message.status} />}
+                        </div>
+                    </div>
+
+                    <div className={cn(
+                        "absolute top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100",
+                        isOwnMessage ? "left-0 -translate-x-full pr-2" : "right-0 translate-x-full pl-2",
+                        isDragging && 'opacity-0' // Hide on drag
+                    )}>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-7 w-7">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                                <DropdownMenuItem onClick={() => onReply(message)}>
+                                    <Reply className="mr-2 h-4 w-4" />
+                                    <span>Reply</span>
                                 </DropdownMenuItem>
-                            )}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                                {isOwnMessage && (
+                                    <DropdownMenuItem onClick={() => onDelete(message.id)} className="text-destructive focus:text-destructive">
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        <span>Delete</span>
+                                    </DropdownMenuItem>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
         </div>

@@ -4,7 +4,7 @@
 import { useState, useRef, forwardRef, useImperativeHandle } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Send } from "lucide-react";
+import { Send, X } from "lucide-react";
 import type { Message } from "@/lib/types";
 
 type MessageInputProps = {
@@ -42,11 +42,11 @@ export const MessageInput = forwardRef<HTMLInputElement, MessageInputProps>(
             {replyTo && (
                 <div className="mb-2 flex items-center justify-between rounded-md bg-muted p-2">
                     <div className="text-sm overflow-hidden">
-                        <p className="font-semibold">Replying</p>
+                        <p className="font-semibold text-primary">Replying</p>
                         <p className="truncate text-muted-foreground">{replyTo.text}</p>
                     </div>
                     <Button variant="ghost" size="icon" onClick={onCancelReply}>
-                        <Send className="h-4 w-4" />
+                        <X className="h-4 w-4" />
                     </Button>
                 </div>
             )}
