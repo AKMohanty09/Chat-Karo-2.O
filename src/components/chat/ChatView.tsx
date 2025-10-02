@@ -157,24 +157,10 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
     // Scroll logic
     useEffect(() => {
-        const mainEl = mainContentRef.current;
-        if (!mainEl) return;
-    
-        const isScrolledToBottom = mainEl.scrollHeight - mainEl.clientHeight <= mainEl.scrollTop + 150;
-        
-        if (!messagesLoading && mainEl.dataset.initialLoad !== 'done') {
-          mainEl.scrollTop = mainEl.scrollHeight;
-          mainEl.dataset.initialLoad = 'done';
-          return;
+        if (mainContentRef.current) {
+          mainContentRef.current.scrollTop = mainContentRef.current.scrollHeight;
         }
-        
-        if (isScrolledToBottom) {
-            setTimeout(() => {
-              mainEl.scrollTop = mainEl.scrollHeight;
-            }, 0);
-        }
-    
-      }, [messages, messagesLoading, isOtherUserTyping]);
+    }, [messages, messagesLoading, isOtherUserTyping]);
 
     // Mark messages as 'delivered' when recipient comes online
     useEffect(() => {

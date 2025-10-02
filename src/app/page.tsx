@@ -54,7 +54,7 @@ export default function Home() {
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex items-center justify-between border-b bg-card p-4">
+      <header className="flex items-center justify-between border-b bg-card p-2 md:p-4">
         <div className="flex items-center gap-2">
           <MessageSquarePlus className="h-8 w-8 text-primary" />
           <h1 className="font-headline text-2xl font-bold">Chat Karo</h1>
@@ -69,7 +69,7 @@ export default function Home() {
       <main className="flex-1 overflow-y-auto">
         <ChatList conversations={conversations || []} allUsers={users || []} loading={conversationsLoading || usersLoading} />
       </main>
-      <footer className="p-4">
+      <footer className="p-2 md:p-4">
         <NewChatSheet users={users || []} />
       </footer>
     </div>
