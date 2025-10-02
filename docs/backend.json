@@ -67,7 +67,7 @@
         "senderId": { "type": "string" },
         "text": { "type": "string" },
         "timestamp": { "type": "string", "format": "date-time" },
-        "type": { "type": "string", "enum": ["text", "image", "voice", "reply"] },
+        "type": { "type": "string", "enum": ["text", "voice", "reply"] },
         "status": { "type": "string", "enum": ["sent", "delivered", "read"] }
       },
       "required": ["senderId", "text", "timestamp", "type", "status"]
