@@ -33,8 +33,8 @@ function ReadReceipt({ status }: { status: MessageType['status'] }) {
 function ReplyCard({ message, senderName, isOwnMessage }: { message: NonNullable<MessageType['replyTo']>, senderName: string, isOwnMessage: boolean }) {
     return (
         <div className={cn(
-            "mb-2 rounded-md border-l-2 border-primary p-2 text-sm",
-            isOwnMessage ? "bg-transparent" : "bg-secondary"
+            "mb-2 rounded-md border-l-2 border-accent p-2 text-sm",
+            isOwnMessage ? "bg-white/30" : "bg-secondary"
         )}>
             <p className={cn("font-semibold", isOwnMessage && "text-primary-foreground/90")}>{senderName}</p>
             {message.type === 'image' && <p className={cn("text-muted-foreground", isOwnMessage && "text-primary-foreground/80")}>📷 Photo</p>}
