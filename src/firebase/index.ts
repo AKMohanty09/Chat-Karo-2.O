@@ -1,6 +1,7 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getDatabase, type Database } from 'firebase/database';
 import { firebaseConfig } from './config';
 
 // This function is now simplified and no longer exported,
@@ -11,7 +12,8 @@ function getFirebaseServices() {
     apps.length > 0 ? apps[0] : initializeApp(firebaseConfig);
   const auth = getAuth(firebaseApp);
   const firestore = getFirestore(firebaseApp);
-  return { firebaseApp, auth, firestore };
+  const database = getDatabase(firebaseApp);
+  return { firebaseApp, auth, firestore, database };
 }
 
 // Re-exporting everything needed for the rest of the app
@@ -22,6 +24,7 @@ export {
   useFirebaseApp,
   useFirestore,
   useAuth,
+  useDatabase
 } from './provider';
 
 export { useUser } from './auth/use-user';

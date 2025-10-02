@@ -4,7 +4,7 @@
 import { ChatHeader } from "./ChatHeader";
 import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useFirestore, useCollection, useDoc, useUser } from "@/firebase";
 import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
@@ -12,6 +12,9 @@ import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { TypingIndicator } from "./TypingIndicator";
+import { getDatabase, ref, onValue, set, onDisconnect } from "firebase/database";
+import { useDebouncedCallback } from 'use-debounce';
+
 
 type ChatViewProps = {
     conversation: Conversation;
@@ -78,9 +81,48 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
     // Typing and presence state
     const [isOtherUserTyping, setIsOtherUserTyping] = useState(false);
+    
+    // Typing indicator logic using RTDB
+    useEffect(() => {
+        if (!user || !otherParticipantId || !conversation.id) return;
 
-    // RTDB is no longer used for typing to simplify the logic.
-    // If you need multi-user typing indicators, this would be the place to add it back.
+        const db = getDatabase();
+        const typingRef = ref(db, `typing/${conversation.id}/${otherParticipantId}`);
+        
+        const listener = onValue(typingRef, (snapshot) => {
+            const isTyping = snapshot.exists() && (Date.now() - snapshot.val()) < 3000;
+            setIsOtherUserTyping(isTyping);
+        });
+
+        return () => {
+            // Detach the listener
+            listener();
+        };
+
+    }, [user, otherParticipantId, conversation.id]);
+
+
+    const debouncedTyping = useDebouncedCallback(() => {
+         if (!user) return;
+        const db = getDatabase();
+        const myTypingRef = ref(db, `typing/${conversation.id}/${user.uid}`);
+        set(myTypingRef, null);
+    }, 2000);
+
+
+    const handleInputChange = (text: string) => {
+        if (!user) return;
+        const db = getDatabase();
+        const myTypingRef = ref(db, `typing/${conversation.id}/${user.uid}`);
+        if (text) {
+            set(myTypingRef, Date.now());
+            onDisconnect(myTypingRef).remove();
+            debouncedTyping();
+        } else {
+            set(myTypingRef, null);
+        }
+    };
+
 
     // Scroll logic
     useEffect(() => {
@@ -187,6 +229,11 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 });
                 errorEmitter.emit('permission-error', permissionError);
               });
+
+            // After sending message, explicitly set typing to false
+            const db = getDatabase();
+            const myTypingRef = ref(db, `typing/${conversation.id}/${loggedInUserId}`);
+            set(myTypingRef, null);
         }
     };
     
@@ -298,7 +345,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
             <MessageInput 
                 ref={messageInputRef}
                 onSendMessage={handleSendMessage} 
-                onInputChange={() => {}}
+                onInputChange={handleInputChange}
                 replyTo={replyTo}
                 onCancelReply={cancelReply}
             />
