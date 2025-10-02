@@ -5,7 +5,7 @@ import { ChatHeader } from "./ChatHeader";
 import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useFirestore, useCollection, useDoc, useUser } from "@/firebase";
+import { useFirestore, useCollection, useDoc, useUser, useDatabase } from "@/firebase";
 import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
@@ -26,6 +26,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const otherParticipantId = conversation.participants.find(p => p !== loggedInUserId);
     const { toast } = useToast();
     const { user } = useUser();
+    const db = useDatabase();
 
     // Contextual Presence Management
     useEffect(() => {
@@ -57,7 +58,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                     lastChanged: serverTimestamp(),
                 }
             };
-            updateDoc(userDocRef, isOfflineForFirestore).catch(async (serverError) => {
+            updateDoc(doc(firestore, 'users', user.uid), isOfflineForFirestore).catch(async (serverError) => {
                 // We don't need to show a permission error on logout/navigation
                 console.error("Failed to set user offline:", serverError);
             });
@@ -84,9 +85,8 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     
     // Typing indicator logic using RTDB
     useEffect(() => {
-        if (!user || !otherParticipantId || !conversation.id) return;
+        if (!db || !otherParticipantId || !conversation.id) return;
 
-        const db = getDatabase();
         const typingRef = ref(db, `typing/${conversation.id}/${otherParticipantId}`);
         
         const listener = onValue(typingRef, (snapshot) => {
@@ -95,24 +95,21 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         });
 
         return () => {
-            // Detach the listener
-            listener();
+           off(typingRef, 'value', listener);
         };
 
-    }, [user, otherParticipantId, conversation.id]);
+    }, [db, otherParticipantId, conversation.id]);
 
 
     const debouncedTyping = useDebouncedCallback(() => {
-         if (!user) return;
-        const db = getDatabase();
+         if (!user || !db) return;
         const myTypingRef = ref(db, `typing/${conversation.id}/${user.uid}`);
         set(myTypingRef, null);
     }, 2000);
 
 
     const handleInputChange = (text: string) => {
-        if (!user) return;
-        const db = getDatabase();
+        if (!user || !db) return;
         const myTypingRef = ref(db, `typing/${conversation.id}/${user.uid}`);
         if (text) {
             set(myTypingRef, Date.now());
@@ -231,9 +228,10 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
               });
 
             // After sending message, explicitly set typing to false
-            const db = getDatabase();
-            const myTypingRef = ref(db, `typing/${conversation.id}/${loggedInUserId}`);
-            set(myTypingRef, null);
+            if(db) {
+                const myTypingRef = ref(db, `typing/${conversation.id}/${loggedInUserId}`);
+                set(myTypingRef, null);
+            }
         }
     };
     
