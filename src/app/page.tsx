@@ -9,7 +9,7 @@ import { LogOut, MessageSquarePlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { Conversation, UserProfile } from '@/lib/types';
 import { useMemo } from 'react';
-import { getDatabase, ref, set } from "firebase/database";
+import { getDatabase, ref, set, serverTimestamp as rtdbServerTimestamp } from "firebase/database";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -21,23 +21,25 @@ export default function Home() {
 
   const handleLogout = async () => {
     if (user && firestore) {
-        const db = getDatabase();
-        // Set RTDB status to offline
-        const userStatusDatabaseRef = ref(db, '/status/' + user.uid);
-        await set(userStatusDatabaseRef, { status: 'offline', lastChanged: serverTimestamp() });
-        
-        // Set Firestore status to offline
-        const userStatusFirestoreRef = doc(firestore, '/users/' + user.uid);
-        const offlineData = { presence: { status: 'offline', lastChanged: serverTimestamp() } };
-        await updateDoc(userStatusFirestoreRef, offlineData)
-          .catch(async (serverError) => {
+        try {
+            const db = getDatabase();
+            // Set RTDB status to offline
+            const userStatusDatabaseRef = ref(db, '/status/' + user.uid);
+            await set(userStatusDatabaseRef, { status: 'offline', lastChanged: rtdbServerTimestamp() });
+            
+            // Set Firestore status to offline
+            const userStatusFirestoreRef = doc(firestore, '/users/' + user.uid);
+            const offlineData = { presence: { status: 'offline', lastChanged: serverTimestamp() } };
+            await updateDoc(userStatusFirestoreRef, offlineData);
+        } catch (error: any) {
+            console.error("Error updating presence on logout:", error);
             const permissionError = new FirestorePermissionError({
-              path: userStatusFirestoreRef.path,
+              path: `/users/${user.uid}`,
               operation: 'update',
-              requestResourceData: offlineData,
+              requestResourceData: { presence: { status: 'offline' } },
             });
             errorEmitter.emit('permission-error', permissionError);
-          });
+        }
     }
     await auth.signOut();
     router.push('/login');

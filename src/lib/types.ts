@@ -18,10 +18,7 @@ export interface Message {
   text: string;
   timestamp: Timestamp | any; // Firestore ServerTimestamp
   status: 'sent' | 'delivered' | 'read';
-  type: 'text' | 'image' | 'voice' | 'reply';
-  imageUrl?: string;
-  imageHint?: string;
-  audioUrl?: string;
+  type: 'text' | 'reply';
   replyTo?: Omit<Message, 'id' | 'replyTo'>;
 }
 

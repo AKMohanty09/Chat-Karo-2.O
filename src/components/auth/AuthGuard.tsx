@@ -24,6 +24,16 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }, [user, loading, router, pathname]);
 
+  useEffect(() => {
+    const handleContextmenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+    document.addEventListener("contextmenu", handleContextmenu);
+    return () => {
+      document.removeEventListener("contextmenu", handleContextmenu);
+    };
+  }, []);
+
   if (loading) {
     return (
         <div className="flex h-screen w-full items-center justify-center">

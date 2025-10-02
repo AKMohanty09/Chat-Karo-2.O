@@ -24,7 +24,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     const otherParticipantId = conversation.participants.find(p => p !== loggedInUserId);
     const { toast } = useToast();
 
-    // Presence Management moved here
+    // Presence Management
     useEffect(() => {
         if (!loggedInUserId || !firestore) return;
 
@@ -75,24 +75,9 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 });
             }
         });
-        
-        const handleBeforeUnload = () => {
-          if (loggedInUserId) {
-            set(ref(db, '/status/' + loggedInUserId), isOfflineForDatabase);
-            updateDoc(doc(firestore, 'users', loggedInUserId), isOfflineForFirestore);
-          }
-        };
-
-        window.addEventListener('beforeunload', handleBeforeUnload);
 
         return () => {
             unsubscribe();
-            window.removeEventListener('beforeunload', handleBeforeUnload);
-            // When user navigates away from chat, set them to offline
-            if (loggedInUserId) {
-                set(userStatusDatabaseRef, isOfflineForDatabase);
-                updateDoc(userStatusFirestoreRef, isOfflineForFirestore);
-            }
         };
     }, [loggedInUserId, firestore]);
 
