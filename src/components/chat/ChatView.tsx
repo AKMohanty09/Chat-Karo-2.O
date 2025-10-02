@@ -6,7 +6,7 @@ import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useFirestore, useCollection, useDoc, useUser, useDatabase } from "@/firebase";
-import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs, limit } from "firebase/firestore";
+import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs, limit, where, getDoc } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
@@ -34,7 +34,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
 
         const userDocRef = doc(firestore, 'users', user.uid);
         
-        // Set user to online when they enter the conversation
         const isOnlineForFirestore = {
             presence: {
                 status: 'online',
@@ -50,7 +49,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
             errorEmitter.emit('permission-error', permissionError);
         });
 
-        // Set user to offline when they leave the conversation
         return () => {
              const isOfflineForFirestore = {
                 presence: {
@@ -63,7 +61,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 console.error("Failed to set user offline:", serverError);
             });
         };
-    }, [user, firestore]);
+    }, [user, firestore, loggedInUserId]);
 
     const otherParticipantRef = useMemo(() => {
         if (!firestore || !otherParticipantId) return null;
@@ -227,7 +225,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                 errorEmitter.emit('permission-error', permissionError);
               });
 
-            // After sending message, explicitly set typing to false
             if(db) {
                 const myTypingRef = ref(db, `typing/${conversation.id}/${loggedInUserId}`);
                 set(myTypingRef, null);
@@ -287,7 +284,7 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     }
 
     return (
-        <div className="flex h-screen flex-col bg-muted/20 dark:bg-background overflow-hidden">
+        <div className="flex h-screen flex-col bg-muted/20 dark:bg-background">
             <ChatHeader user={otherParticipant} onClearChat={handleClearChat} />
             <main ref={mainContentRef} className="flex-1 overflow-y-auto p-4 space-y-2">
                 {messagesLoading && <p className="text-center text-muted-foreground">Loading messages...</p>}
