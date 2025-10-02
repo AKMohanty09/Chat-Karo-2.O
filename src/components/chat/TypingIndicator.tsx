@@ -13,7 +13,7 @@ export function TypingIndicator({ avatarFallback }: TypingIndicatorProps) {
              <Avatar className="h-8 w-8">
                 <AvatarFallback>{avatarFallback}</AvatarFallback>
             </Avatar>
-            <div className="max-w-[75%] rounded-lg p-3 rounded-bl-none bg-card shadow-sm dark:bg-card">
+            <div className="max-w-[75%] rounded-lg p-2 rounded-bl-none bg-card shadow-sm dark:bg-card">
                  <div className="bouncing-loader">
                     <div />
                     <div />

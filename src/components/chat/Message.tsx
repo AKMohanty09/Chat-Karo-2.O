@@ -100,12 +100,12 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
     };
 
     const messageContainerClasses = cn(
-        "group relative flex w-fit max-w-full items-start gap-3",
+        "group relative w-fit max-w-full items-start gap-3",
         isOwnMessage ? "ml-auto" : "mr-auto",
     );
 
     const messageBubbleClasses = cn(
-        "max-w-full rounded-lg p-3",
+        "max-w-full rounded-lg p-2",
         isOwnMessage
             ? "rounded-br-none bg-primary text-primary-foreground"
             : "rounded-bl-none bg-card shadow-sm dark:bg-card"
