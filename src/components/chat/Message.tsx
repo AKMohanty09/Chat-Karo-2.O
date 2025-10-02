@@ -15,7 +15,6 @@ import { useFirestore } from "@/firebase";
 type MessageProps = {
     message: MessageType;
     isOwnMessage: boolean;
-    onDelete: (messageId: string) => void;
     onReply: (message: MessageType) => void;
 };
 
@@ -71,7 +70,7 @@ const LinkifiedText = ({ text, isOwnMessage }: { text: string; isOwnMessage: boo
     );
   };
 
-export function Message({ message, isOwnMessage, onDelete, onReply }: MessageProps) {
+export function Message({ message, isOwnMessage, onReply }: MessageProps) {
     const firestore = useFirestore();
     const { data: sender } = useDoc<UserProfile>(doc(firestore, 'users', message.senderId));
     const { data: replySender } = useDoc<UserProfile>(message.replyTo?.senderId ? doc(firestore, 'users', message.replyTo.senderId) : null);
@@ -200,12 +199,6 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
                                     <Reply className="mr-2 h-4 w-4" />
                                     <span>Reply</span>
                                 </DropdownMenuItem>
-                                {isOwnMessage && (
-                                    <DropdownMenuItem onClick={() => onDelete(message.id)} className="text-destructive focus:text-destructive">
-                                        <Trash2 className="mr-2 h-4 w-4" />
-                                        <span>Delete</span>
-                                    </DropdownMenuItem>
-                                )}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>

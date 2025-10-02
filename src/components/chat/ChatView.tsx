@@ -235,63 +235,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
         }
     };
     
-    const handleDeleteMessage = (messageId: string) => {
-        const messageRef = doc(firestore, 'conversations', conversation.id, 'messages', messageId);
-        const conversationDocRef = doc(firestore, 'conversations', conversation.id);
-    
-        // Check if the message to be deleted is the current last message
-        const isLastMessage = messages && messages.length > 0 && messages[messages.length - 1].id === messageId;
-    
-        deleteDoc(messageRef)
-            .then(() => {
-                toast({ title: "Message Deleted" });
-    
-                if (isLastMessage) {
-                    const messagesQuery = query(
-                        collection(firestore, 'conversations', conversation.id, 'messages'),
-                        orderBy('timestamp', 'desc'),
-                        limit(1)
-                    );
-    
-                    getDocs(messagesQuery).then(snapshot => {
-                        let newLastMessage;
-                        if (!snapshot.empty) {
-                            const lastDoc = snapshot.docs[0].data();
-                            newLastMessage = {
-                                text: lastDoc.text,
-                                timestamp: lastDoc.timestamp,
-                                senderId: lastDoc.senderId,
-                            };
-                        } else {
-                            newLastMessage = {
-                                text: 'Chat cleared',
-                                timestamp: serverTimestamp(),
-                                senderId: loggedInUserId,
-                            };
-                        }
-                        
-                        const updateData = { lastMessage: newLastMessage };
-                        updateDoc(conversationDocRef, updateData)
-                            .catch((serverError) => {
-                                const permissionError = new FirestorePermissionError({
-                                    path: conversationDocRef.path,
-                                    operation: 'update',
-                                    requestResourceData: updateData,
-                                });
-                                errorEmitter.emit('permission-error', permissionError);
-                            });
-                    });
-                }
-            })
-            .catch((serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: messageRef.path,
-                    operation: 'delete',
-                });
-                errorEmitter.emit('permission-error', permissionError);
-            });
-    };
-    
     const handleClearChat = async () => {
         const messagesColRef = collection(firestore, 'conversations', conversation.id, 'messages');
         try {
@@ -355,7 +298,6 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
                             key={msg.id} 
                             message={msg} 
                             isOwnMessage={msg.senderId === loggedInUserId}
-                            onDelete={handleDeleteMessage}
                             onReply={onReply}
                         />
                     );
