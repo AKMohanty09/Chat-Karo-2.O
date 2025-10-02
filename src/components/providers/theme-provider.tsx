@@ -1,6 +1,8 @@
+
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import * as React from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 type ThemeProviderProps = {
   children: ReactNode;
@@ -26,14 +28,14 @@ export function ThemeProvider({
   storageKey = "vite-ui-theme",
   ...props
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<"system" | "light" | "dark">(() => {
+  const [theme, setTheme] = React.useState<"system" | "light" | "dark">(() => {
     if (typeof window === "undefined") {
       return defaultTheme;
     }
     return (localStorage.getItem(storageKey) as "system" | "light" | "dark") || defaultTheme;
   });
 
-  useEffect(() => {
+  React.useEffect(() => {
     const root = window.document.documentElement;
 
     root.classList.remove("light", "dark");
