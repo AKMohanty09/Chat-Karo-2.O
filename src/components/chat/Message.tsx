@@ -2,7 +2,6 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Avatar, AvatarFallback } from "../ui/avatar";
 import { Button } from "../ui/button";
 import { Check, CheckCheck, MoreHorizontal, Play, Reply, Trash2, Pause } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
@@ -18,7 +17,6 @@ import { useFirestore } from "@/firebase";
 type MessageProps = {
     message: MessageType;
     isOwnMessage: boolean;
-    showAvatar: boolean;
     onDelete: (messageId: string) => void;
     onReply: (message: MessageType) => void;
 };
@@ -66,7 +64,7 @@ function VoiceContent() {
     );
 }
 
-export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }: MessageProps) {
+export function Message({ message, isOwnMessage, onDelete, onReply }: MessageProps) {
     const firestore = useFirestore();
     const { data: sender } = useDoc<UserProfile>(doc(firestore, 'users', message.senderId));
     const { data: replySender } = useDoc<UserProfile>(message.replyTo?.senderId ? doc(firestore, 'users', message.replyTo.senderId) : null);
@@ -104,13 +102,6 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
 
     return (
         <div className={messageContainerClasses}>
-            {!isOwnMessage && showAvatar && sender ? (
-                <Avatar className="h-8 w-8">
-                    <AvatarFallback>{sender.avatarFallback}</AvatarFallback>
-                </Avatar>
-            ) : !isOwnMessage ? (
-                <div className="w-8" />
-            ) : null}
             <div className={messageBubbleClasses}>
                 {message.type === 'reply' && message.replyTo && <ReplyCard message={message.replyTo} senderName={replySenderName} />}
 
@@ -146,5 +137,7 @@ export function Message({ message, isOwnMessage, showAvatar, onDelete, onReply }
         </div>
     );
 }
+
+    
 
     
