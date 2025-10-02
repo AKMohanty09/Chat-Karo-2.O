@@ -4,26 +4,17 @@ export function ChatKaroLogo({ className }: { className?: string }) {
   return (
     <svg
       className={cn("h-8 w-8", className)}
+      xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
       fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      xmlns="http://www.w3.org/2000/svg"
     >
-      <g>
-        <path 
-            d="M8.2,20.5a2,2,0,0,1-2-2V7.5a4,4,0,0,1,4-4h8a4,4,0,0,1,4,4v7a4,4,0,0,1-4,4H8.2Z" 
-            fill="hsl(var(--primary))"
-            stroke="hsl(var(--primary))"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="0"
-        >
-        </path>
-        <circle cx="8" cy="11" r="1.25" strokeWidth="1.5" stroke="#fff" fill="none"></circle>
-        <circle cx="12" cy="11" r="1.25" strokeWidth="1.5" stroke="#fff" fill="none"></circle>
-        <circle cx="16" cy="11" r="1.25" strokeWidth="1.5" stroke="#fff" fill="none"></circle>
-      </g>
+      <path
+        d="M21 2H3C1.89543 2 1 2.89543 1 4V16C1 17.1046 1.89543 18 3 18H16.1788L21.5794 22.1793C21.8415 22.3846 22.2155 22.4172 22.5113 22.2743C22.8071 22.1314 23 21.8016 23 21.458V4C23 2.89543 22.1046 2 21 2Z"
+        fill="hsl(var(--primary))"
+      />
+      <circle cx="6.5" cy="10" r="1.5" fill="hsl(var(--primary-foreground))" />
+      <circle cx="12" cy="10" r="1.5" fill="hsl(var(--primary-foreground))" />
+      <circle cx="17.5" cy="10" r="1.5" fill="hsl(var(--primary-foreground))" />
     </svg>
   );
 }
