@@ -32,7 +32,7 @@ function ReadReceipt({ status }: { status: MessageType['status'] }) {
 
 function ReplyCard({ message, senderName }: { message: NonNullable<MessageType['replyTo']>, senderName: string }) {
     return (
-        <div className="mb-2 rounded-md border-l-2 border-primary bg-black/5 dark:bg-white/10 p-2 text-sm">
+        <div className="mb-2 rounded-md border-l-2 border-primary bg-secondary p-2 text-sm">
             <p className="font-semibold">{senderName}</p>
             {message.type === 'image' && <p className="text-muted-foreground">📷 Photo</p>}
             {message.type === 'voice' && <p className="text-muted-foreground">🎤 Voice Message</p>}
