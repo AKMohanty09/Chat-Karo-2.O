@@ -27,6 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow, fromUnixTime } from "date-fns";
 import { useEffect, useState } from "react";
+import { CautionIcon } from "../icons/CautionIcon";
 
 type ChatHeaderProps = {
     user?: UserProfile | null;
@@ -125,9 +126,32 @@ export function ChatHeader({ user, onClearChat, onLogout }: ChatHeaderProps) {
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
-                <Button variant="ghost" size="icon" onClick={onLogout} aria-label="Logout">
-                    <LogOut className="h-5 w-5" />
-                </Button>
+                
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label="Logout">
+                            <LogOut className="h-5 w-5" />
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <div className="flex justify-center">
+                                <CautionIcon />
+                            </div>
+                            <AlertDialogTitle className="text-center">Confirm Logout</AlertDialogTitle>
+                            <AlertDialogDescription className="text-center">
+                                Are you sure you want to log out and go to the Physics Wallah page?
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter className="sm:justify-center">
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={onLogout} className="bg-destructive hover:bg-destructive/90">
+                                Logout
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+                
                 <ThemeToggle />
             </div>
         </header>
