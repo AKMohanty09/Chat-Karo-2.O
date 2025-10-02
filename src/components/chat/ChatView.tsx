@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { TypingIndicator } from "./TypingIndicator";
-import { getDatabase, ref, onValue, set, onDisconnect } from "firebase/database";
+import { getDatabase, ref, onValue, set, onDisconnect, off } from "firebase/database";
 import { useDebouncedCallback } from 'use-debounce';
 
 
