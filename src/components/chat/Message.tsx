@@ -6,7 +6,7 @@ import { Button } from "../ui/button";
 import { Check, CheckCheck, MoreHorizontal, Reply, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import Image from "next/image";
-import { useState, useRef, type PointerEvent } from "react";
+import React, { useState, useRef, type PointerEvent } from "react";
 import { fromUnixTime, format } from 'date-fns';
 import type { Message as MessageType, UserProfile } from "@/lib/types";
 import { useDoc } from "@/firebase";
@@ -60,6 +60,36 @@ function VoiceContent() {
         </div>
     );
 }
+
+const LinkifiedText = ({ text, isOwnMessage }: { text: string; isOwnMessage: boolean }) => {
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    const parts = text.split(urlRegex);
+  
+    return (
+      <p className="break-words">
+        {parts.map((part, index) => {
+          if (part.match(urlRegex)) {
+            return (
+              <a
+                key={index}
+                href={part}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()} // Prevent message drag when clicking link
+                className={cn(
+                    "underline",
+                    isOwnMessage ? "hover:text-primary-foreground/80" : "hover:text-primary"
+                )}
+              >
+                {part}
+              </a>
+            );
+          }
+          return part;
+        })}
+      </p>
+    );
+  };
 
 export function Message({ message, isOwnMessage, onDelete, onReply }: MessageProps) {
     const firestore = useFirestore();
@@ -124,7 +154,7 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
             case 'voice':
                 return <VoiceContent />;
             default:
-                return <p className="break-words">{message.text}</p>;
+                return <LinkifiedText text={message.text} isOwnMessage={isOwnMessage} />;
         }
     }
     
