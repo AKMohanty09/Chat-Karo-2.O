@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { MessageSquarePlus } from "lucide-react";
+import { ChatKaroLogo } from "@/components/icons/ChatKaroLogo";
 import { useAuth } from "@/firebase";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
@@ -86,7 +86,7 @@ export default function SignupPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
         <div className="absolute top-8 left-8">
          <Link href="/" className="flex items-center gap-2 text-foreground hover:text-primary transition-colors">
-            <MessageSquarePlus className="h-6 w-6" />
+            <ChatKaroLogo className="h-6 w-6 text-primary" />
             <span className="font-headline text-xl font-bold">Chat Karo</span>
         </Link>
        </div>

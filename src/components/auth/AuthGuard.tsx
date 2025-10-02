@@ -3,7 +3,7 @@
 import { useUser } from "@/firebase";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ChatKaroLogo } from "@/components/icons/ChatKaroLogo";
 
 const publicRoutes = ["/login", "/signup"];
 
@@ -36,13 +36,14 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-        <div className="flex h-screen w-full items-center justify-center">
+        <div className="flex h-screen w-full items-center justify-center bg-background">
             <div className="flex flex-col items-center space-y-4">
-                <Skeleton className="h-12 w-12 rounded-full" />
-                <div className="space-y-2">
-                    <Skeleton className="h-4 w-[250px]" />
-                    <Skeleton className="h-4 w-[200px]" />
+                <div className="animate-pulse opacity-80">
+                    <ChatKaroLogo className="h-16 w-16 text-primary" />
                 </div>
+                <p className="animate-pulse font-semibold text-muted-foreground">
+                    Loading Chat Karo...
+                </p>
             </div>
         </div>
     );

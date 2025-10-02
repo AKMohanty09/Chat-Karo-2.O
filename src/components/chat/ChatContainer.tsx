@@ -35,6 +35,10 @@ export function ChatContainer({ conversationId }: { conversationId: string }) {
                              <Skeleton className="h-3 w-16" />
                          </div>
                      </div>
+                      <div className="flex items-center gap-2">
+                            <Skeleton className="h-8 w-8" />
+                            <Skeleton className="h-8 w-8" />
+                      </div>
                  </header>
                  <main className="flex-1 overflow-y-auto p-4 space-y-4">
                      <div className="flex items-start gap-3">

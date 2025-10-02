@@ -5,16 +5,19 @@ import { ChatList } from '@/components/chat/ChatList';
 import { NewChatSheet } from '@/components/chat/NewChatSheet';
 import { useAuth, useUser, useFirestore, useCollection } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import { LogOut, MessageSquarePlus } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { Conversation, UserProfile } from '@/lib/types';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { ChatKaroLogo } from '@/components/icons/ChatKaroLogo';
 
 export default function Home() {
   const auth = useAuth();
   const { user } = useUser();
   const firestore = useFirestore();
   const router = useRouter();
+
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
 
   const handleLogout = async () => {
     // The onDisconnect handler in ChatView is now responsible for presence.
@@ -37,7 +40,7 @@ export default function Home() {
     <div className="flex h-screen flex-col">
       <header className="flex items-center justify-between border-b bg-card p-2 md:p-4">
         <div className="flex items-center gap-2">
-          <MessageSquarePlus className="h-8 w-8 text-primary" />
+          <ChatKaroLogo className="h-8 w-8 text-primary" />
           <h1 className="font-headline text-2xl font-bold">Chat Karo</h1>
         </div>
         <div className="flex items-center gap-4">
@@ -51,7 +54,7 @@ export default function Home() {
         <ChatList conversations={conversations || []} allUsers={users || []} loading={conversationsLoading || usersLoading} />
       </main>
       <footer className="p-2 md:p-4">
-        <NewChatSheet users={users || []} />
+        <NewChatSheet users={users || []} isOpen={isSheetOpen} setIsOpen={setIsSheetOpen} />
       </footer>
     </div>
   );
