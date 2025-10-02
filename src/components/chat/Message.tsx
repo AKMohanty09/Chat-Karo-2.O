@@ -39,7 +39,7 @@ function ReplyCard({ message, senderName, isOwnMessage }: { message: NonNullable
             <p className={cn("font-semibold", isOwnMessage && "text-primary-foreground/90")}>{senderName}</p>
             {message.type === 'image' && <p className={cn("text-muted-foreground", isOwnMessage && "text-primary-foreground/80")}>📷 Photo</p>}
             {message.type === 'voice' && <p className={cn("text-muted-foreground", isOwnMessage && "text-primary-foreground/80")}>🎤 Voice Message</p>}
-            {message.type === 'text' && <p className={cn("truncate", isOwnMessage ? "text-primary-foreground/80" : "text-muted-foreground" )}>{message.text}</p>}
+            {(message.type === 'text' || message.type === 'reply') && <p className={cn("truncate", isOwnMessage ? "text-primary-foreground/80" : "text-muted-foreground" )}>{message.text}</p>}
         </div>
     )
 }
@@ -99,31 +99,49 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
     const [dragX, setDragX] = useState(0);
     const [isDragging, setIsDragging] = useState(false);
     const messageRef = useRef<HTMLDivElement>(null);
-    const dragStartRef = useRef(0);
+    const dragStartRef = useRef({ x: 0, y: 0 });
     const REPLY_THRESHOLD = 60;
 
     const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
-        if (e.button !== 0) return; // Only allow left-clicks
-        dragStartRef.current = e.clientX;
-        setIsDragging(true);
+        if (e.button !== 0) return;
+        dragStartRef.current = { x: e.clientX, y: e.clientY };
+        // No setIsDragging(true) here, we wait for movement
         messageRef.current?.setPointerCapture(e.pointerId);
     };
 
     const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
-        if (!isDragging) return;
-        const deltaX = e.clientX - dragStartRef.current;
-        if (deltaX > 0) { // Only allow rightward drag
-             setDragX(Math.min(deltaX, REPLY_THRESHOLD + 20));
+        if (!messageRef.current?.hasPointerCapture(e.pointerId)) return;
+
+        const deltaX = e.clientX - dragStartRef.current.x;
+        const deltaY = e.clientY - dragStartRef.current.y;
+        
+        // Only start dragging if horizontal movement is significant and more than vertical
+        if (!isDragging) {
+            if (Math.abs(deltaX) > 5 && Math.abs(deltaX) > Math.abs(deltaY)) {
+                setIsDragging(true);
+            } else if (Math.abs(deltaY) > 5) {
+                // If vertical scroll is initiated, release capture
+                messageRef.current?.releasePointerCapture(e.pointerId);
+                return;
+            }
+        }
+        
+        if (isDragging) {
+            // Only allow rightward drag
+            const newDragX = Math.max(0, deltaX);
+            setDragX(Math.min(newDragX, REPLY_THRESHOLD + 20));
         }
     };
     
     const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
-        if (!isDragging) return;
-
-        if (dragX >= REPLY_THRESHOLD) {
-            onReply(message);
-        }
+        if (!messageRef.current?.hasPointerCapture(e.pointerId)) return;
         
+        if (isDragging) {
+            if (dragX >= REPLY_THRESHOLD) {
+                onReply(message);
+            }
+        }
+
         setDragX(0);
         setIsDragging(false);
         messageRef.current?.releasePointerCapture(e.pointerId);
@@ -161,7 +179,6 @@ export function Message({ message, isOwnMessage, onDelete, onReply }: MessagePro
     const replySenderName = message.replyTo?.senderId === sender?.uid ? "You" : replySender?.name || '...';
     
     const transitionClass = isDragging ? '' : 'transition-transform duration-200 ease-out';
-
 
     return (
         <div 
