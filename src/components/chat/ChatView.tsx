@@ -6,7 +6,7 @@ import { MessageInput } from "./MessageInput";
 import { Message } from "./Message";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useFirestore, useCollection, useDoc, useUser, useDatabase } from "@/firebase";
-import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
+import { collection, query, orderBy, addDoc, serverTimestamp, doc, updateDoc, writeBatch, deleteDoc, getDocs, limit } from "firebase/firestore";
 import type { Conversation, Message as MessageType, UserProfile } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from "@/firebase/error-emitter";
@@ -237,31 +237,55 @@ export function ChatView({ conversation, loggedInUserId }: ChatViewProps) {
     
     const handleDeleteMessage = (messageId: string) => {
         const messageRef = doc(firestore, 'conversations', conversation.id, 'messages', messageId);
+        const conversationDocRef = doc(firestore, 'conversations', conversation.id);
+    
+        // Check if the message to be deleted is the current last message
+        const isLastMessage = conversation.lastMessage && messages?.slice(-1)[0]?.id === messageId;
+    
         deleteDoc(messageRef)
-            .then(async () => {
-                if (conversation.lastMessage && messages?.slice(-1)[0]?.id === messageId) {
-                    const newLastMessage = messages.length > 1 ? messages[messages.length - 2] : { text: 'Chat cleared', timestamp: serverTimestamp(), senderId: loggedInUserId };
-                     const conversationDoc = doc(firestore, 'conversations', conversation.id);
-                     const updateData = {
-                         lastMessage: {
-                             text: newLastMessage.text,
-                             timestamp: newLastMessage.timestamp,
-                             senderId: newLastMessage.senderId,
-                         }
-                     };
-                     await updateDoc(conversationDoc, updateData)
-                        .catch(async (serverError) => {
-                            const permissionError = new FirestorePermissionError({
-                                path: conversationDoc.path,
-                                operation: 'update',
-                                requestResourceData: updateData,
-                            });
-                            errorEmitter.emit('permission-error', permissionError);
-                        });
-                }
+            .then(() => {
                 toast({ title: "Message Deleted" });
+    
+                if (isLastMessage) {
+                    // Refetch the new last message from the database to ensure accuracy
+                    const messagesQuery = query(
+                        collection(firestore, 'conversations', conversation.id, 'messages'),
+                        orderBy('timestamp', 'desc'),
+                        limit(1)
+                    );
+    
+                    getDocs(messagesQuery).then(snapshot => {
+                        let newLastMessage;
+                        if (!snapshot.empty) {
+                            const lastDoc = snapshot.docs[0].data();
+                            newLastMessage = {
+                                text: lastDoc.text,
+                                timestamp: lastDoc.timestamp,
+                                senderId: lastDoc.senderId,
+                            };
+                        } else {
+                            // No messages left, clear the last message field
+                            newLastMessage = {
+                                text: 'Chat cleared',
+                                timestamp: serverTimestamp(),
+                                senderId: loggedInUserId,
+                            };
+                        }
+                        
+                        const updateData = { lastMessage: newLastMessage };
+                        updateDoc(conversationDocRef, updateData)
+                            .catch((serverError) => {
+                                const permissionError = new FirestorePermissionError({
+                                    path: conversationDocRef.path,
+                                    operation: 'update',
+                                    requestResourceData: updateData,
+                                });
+                                errorEmitter.emit('permission-error', permissionError);
+                            });
+                    });
+                }
             })
-            .catch(async (serverError) => {
+            .catch((serverError) => {
                 const permissionError = new FirestorePermissionError({
                     path: messageRef.path,
                     operation: 'delete',
